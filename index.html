@@ -1008,8 +1008,16 @@ class Game {
   /* 馴養：目標血越少、魅力越高，成功率越高 */
   tameRate(b) { return !b || b.def.boss || b.def.human || b.def.gate || b.def.lv > this.s.lv + 3 ? 0 : clamp((0.1 + this.s.stats.cha * 0.012) * (1.7 - b.hp / b.maxHp) * (b.elite ? 0.5 : 1), 0.05, 0.9); }
   tame() {
-    const s = this.s, b = this.target; if (this.guest) return '請在隊長的視窗馴養。'; if (!s.stack.horn) return '沒有馴獸角笛，可以到商店購買。'; if (s.pets.length >= PET_BAG) return `最多養 ${PET_BAG} 隻寵物。`; if (!b || !this.mobs.includes(b)) return '先選一隻怪物當目標。'; const r = this.tameRate(b); if (!r) return '這個目標無法馴養。';
-    this.spend('horn'); if (Math.random() > r) { b.angry = true; return `${b.def.name}掙脫了，再試一次。`; } this.mobs = this.mobs.filter(x => x !== b); this.target = null; const p = { kind: b.def.id, name: b.def.name, lv: b.def.lv, exp: expForLevel(b.def.lv), out: false }; s.pets.push(p); if (this.pack.filter(q => q.src).length < petMax(s)) this.sendPet(p, true); this.emit('tamed', { p, x: b.x, y: b.y }); return true;
+    const s = this.s, b = this.target; if (this.taming) return '正在馴養，請稍候。'; if (!s.stack.horn) return '沒有馴獸角笛，可以到商店購買。'; if (s.pets.length >= PET_BAG) return `最多養 ${PET_BAG} 隻寵物。`; if (!b || !this.mobs.includes(b)) return '先選一隻怪物當目標。'; const r = this.tameRate(b); if (!r) return '這個目標無法馴養。';
+    this.spend('horn'); const win = Math.random() <= r;
+    if (this.guest) {   // 怪物由隊長的視窗管理：成功時先請對方移除，確認後才成為寵物；沒回應就退還角笛
+      this.net.send({ t: 'tame', to: this.net.host, id: b.id, win }); if (!win) return `${b.def.name}掙脫了，再試一次。`; const job = this.taming = { id: b.id, def: b.def, x: b.x, y: b.y }; setTimeout(() => { if (this.taming === job) this.tameEnd(job.id, false); }, 3000); return true;
+    }
+    if (!win) { b.angry = true; return `${b.def.name}掙脫了，再試一次。`; } this.mobs = this.mobs.filter(x => x !== b); this.target = null; return this.adopt(b);
+  }
+  tameEnd(id, ok) { const j = this.taming; if (!j || j.id !== id) return; this.taming = null; if (ok) { this.target = null; this.adopt(j); } else { this.give('horn'); this.emit('note', '目標已經不在了，角笛退還給你。'); } }
+  adopt(b) {
+    const s = this.s, p = { kind: b.def.id, name: b.def.name, lv: b.def.lv, exp: expForLevel(b.def.lv), out: false }; s.pets.push(p); if (this.pack.filter(q => q.src).length < petMax(s)) this.sendPet(p, true); this.emit('tamed', { p, x: b.x, y: b.y }); return true;
   }
   sendPet(p, on) { if (on && this.pack.filter(q => q.src).length >= petMax(this.s)) return false; p.out = on; this.pack = this.pack.filter(q => q.src !== p); if (on) { const q = this.makePet(p); q.x = q.px = this.hero.x + 40; q.y = q.py = this.hero.y + 10; this.pack.push(q); } return true; }
   freePet(p) { this.sendPet(p, false); this.s.pets = this.s.pets.filter(q => q !== p); }
@@ -1831,10 +1839,10 @@ class Net {
     if (m.t === 'w') { if (!Array.isArray(m.mobs) || !Array.isArray(m.folk)) return null; m.mobs = m.mobs.slice(0, 60).filter(b => b && (b.d ? (b.d.human || b.d.gate) && b.d.name : Object.hasOwn(MONSTERS, b.k))); m.folk = m.folk.slice(0, 30).filter(f => f && Object.hasOwn(CLASSES, f.cls)).map(f => ({ ...f, name: str(f.name, 12), fx: fx(f.fx) })); m.ev = Array.isArray(m.ev) ? m.ev.slice(0, 60) : []; return m; }
     if (m.t === 'aid') return { ...m, heal: n(m.heal, 0, 1), buff: Object.hasOwn(BUFFS, m.buff) ? m.buff : undefined, ms: n(m.ms, 0, 60000) }; if (m.t === 'atk') return { ...m, dmg: n(m.dmg, 0, 5000), dispel: !!m.dispel };
     if (m.t === 'cinv' || m.t === 'cinfo') { const c = clan(m.clan); return c ? { ...m, clan: { ...c, rel: cleanRel(c.rel) } } : null; }
-    return ['kill', 'loot', 'dmg', 'aidf', 'inv', 'acc', 'no', 'bye', 'cacc', 'ckick', 'cexp', 'cbye'].includes(m.t) ? m : null;
+    return ['tame', 'tamed', 'kill', 'loot', 'dmg', 'aidf', 'inv', 'acc', 'no', 'bye', 'cacc', 'ckick', 'cexp', 'cbye'].includes(m.t) ? m : null;
   }
   receive(m, far) {
-    if (far) { if (this.isLocal(m.from_) || !(m = this.clean(m))) return; if (['w', 'kill', 'loot', 'atk', 'aid', 'aidf', 'dmg'].includes(m.t) && !(this.pt && this.pt.members.includes(m.from_)) || (['w', 'atk', 'loot'].includes(m.t) && m.from_ !== this.host)) return; }
+    if (far) { if (this.isLocal(m.from_) || !(m = this.clean(m))) return; if (['w', 'kill', 'loot', 'atk', 'aid', 'aidf', 'dmg', 'tame', 'tamed'].includes(m.t) && !(this.pt && this.pt.members.includes(m.from_)) || (['w', 'atk', 'loot', 'tamed'].includes(m.t) && m.from_ !== this.host)) return; }
     if (m.t === 'focus') return AudioManager.hush(true);
     const g = this.get(); if (!g || m.from_ === this.me || (m.to && m.to !== this.me)) return; const from = m.from_;
     if (m.t === 'p') { const isNew = !this.peers.has(from); this.peers.set(from, { ...m, cid: from, local: !far, at: Date.now() }); if (this.pt) this.pt.seen[from] = Date.now(); if (isNew) this.on('peers'); return; }
@@ -1856,6 +1864,8 @@ class Net {
     if (m.t === 'kill') { if (this.pt && m.pt === this.pt.id && m.map === g.s.mapId && g.guest && g.state !== 'dead') { const b = g.mobs.find(b => b.id === m.id); g.mobs = g.mobs.filter(x => x !== b); if (g.target === b) g.target = null; const def = m.d || MONSTERS[m.k]; if (def) g.reward({ def, elite: m.e, x: m.x, y: m.y }); } return; }
     if (m.t === 'loot') { if (m.map === g.s.mapId) for (const l of m.list) if (l.gold ? l.gold > 0 : Object.hasOwn(ITEMS, l.itemId)) g.dropAt(m, { itemId: l.itemId, gold: l.gold, en: clamp(Math.floor(+l.en) || 0, 0, CONFIG.enchantMax), bl: !!l.bl }); return; }
     const R = g.folk.find(f => f.cid === from);
+    if (m.t === 'tame') { const b = !g.guest && R && g.mobs.find(b => b.id === m.id), ok = !!b && !b.def.boss && !b.def.human && !b.def.gate; if (b && !m.win) b.angry = true; if (m.win) { if (ok) { g.mobs = g.mobs.filter(x => x !== b); if (g.target === b) g.target = null; } this.send({ t: 'tamed', to: from, id: m.id, ok }); } return; }
+    if (m.t === 'tamed') { if (from === this.host || g.taming) g.tameEnd(m.id, !!m.ok); return; }
     if (m.t === 'dmg') { const b = !g.guest && R && g.mobs.find(b => b.id === m.id); if (b) g.hurtMob(b, clamp(Math.round(m.dmg), 1, 1e6), { ...m.o, by: R }); return; }
     if (m.t === 'atk') { const b = g.mobs.find(b => b.id === m.id); if (b && g.state !== 'dead') m.dispel ? g.dispel(g.hero) : m.dmg ? g.hurtHero(b, m.dmg) : g.struck(b); return; }
     if (m.t === 'aid') { if (g.state !== 'dead') g.aid(g.hero, { heal: m.heal, buff: m.buff, ms: m.ms, by: R }); return; }
