@@ -164,7 +164,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
   <h1 class="logo">霧月遠征</h1>
   <div class="menubar card"><div id="account"></div><details class="sound"><summary>聲音設定</summary><div class="card" data-audio></div></details></div>
   <ol id="slotGrid" aria-label="角色欄位"></ol>
-  <p class="fine"><button type="button" class="ver" id="verBtn">版本 8.0（2026-12-26 22:22 更新）</button><br><a href="https://jinhui0926.github.io/mistmoon/guide/" target="_blank" rel="noopener">攻略網站</a>　個人研究與娛樂用的非營利原創作品。圖像由 Gemini 生成，音樂與音效為即時合成。</p>
+  <p class="fine"><button type="button" class="ver" id="verBtn">版本 8.1（2026-12-26 22:37 更新）</button><br><a href="https://jinhui0926.github.io/mistmoon/guide/" target="_blank" rel="noopener">攻略網站</a>　個人研究與娛樂用的非營利原創作品。圖像由 Gemini 生成，音樂與音效為即時合成。</p>
 </main>
 
 <main id="create" hidden>
@@ -214,7 +214,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
 
 <!-- 1. 遊戲資料：新增職業、技能、物品、怪物、地圖只需要改這一段 -->
 <script id="data">
-const GAME_VERSION = '8.0', GAME_BUILT = '2026-12-26 22:22';
+const GAME_VERSION = '8.1', GAME_BUILT = '2026-12-26 22:37';
 const CONFIG = {
   saveKey: 'mistmoon.save', saveVersion: 1, autosaveMs: 10000,
   tickMs: 50, maxCatchUpMs: 10 * 60 * 1000,      // 分頁在背景被瀏覽器降速時，最多補算 10 分鐘
@@ -2794,11 +2794,16 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
         for (const p of c.pals) row(p, '玩家血盟，聯盟', keyed(btn('解除', 'mini alt', act(() => { const q = [...net.peers.values()].find(x => x.clan && x.clan.id === p.id && x.clan.rank === 3); if (q) net.send({ t: 'unpal', to: q.cid }); c.pals = c.pals.filter(x => x !== p); save(); })), 'pu' + p.id));
         for (const p of net.peers.values()) if (p.clan && p.clan.rank === 3 && p.clan.id !== c.id && !c.pals.some(x => x.id === p.clan.id)) { const b = keyed(btn('邀請結盟', 'mini main', act(() => { net.askPal(p.cid); toast('已送出結盟邀請。'); })), 'pa' + p.clan.id); b.disabled = c.pals.length >= 2; row(p.clan, `玩家${p.name}的血盟`, b); }
         return section('外交', el('p', 'dim', `聯盟會一起出征：發動血盟戰爭或攻城時，每個聯盟派 ${WAR.aid} 人參戰，打王時也會來幫忙。其他血盟最多結盟 2 個，玩家血盟另外可以結盟 2 個，對方在線的玩家會收到召集、本人參戰。`), u); };
+      /* 清單裡沒有玩家血盟時，說明原因 */
+      const noRival = () => {
+        const all = [...net.peers.values()], other = all.filter(p => p.clan && p.clan.id !== c.id); if (!canOnline()) return '目前沒有可宣戰的玩家血盟。用 Google 登入並開啟線上模式，才看得到其他裝置的玩家。'; if (onlinePref() !== '1') return '目前沒有可宣戰的玩家血盟。你的線上模式是關閉的，請到「隊伍」分頁最下面開啟。';
+        return !all.length ? '目前沒有其他玩家在線上，所以沒有玩家血盟可以宣戰。' : other.length ? `「${other[0].clan.name}」有盟員在線，但盟主不在，要等盟主上線才能宣戰。` : `線上有 ${all.length} 位玩家，但都是你的盟員或還沒有血盟，所以沒有玩家血盟可以宣戰。`;
+      };
       const warBox = () => {
         const u = el('ul', 'list mates'), rivals = [...net.peers.values()].filter(p => p.clan && p.clan.rank === 3 && p.clan.id !== c.id), row = (h, note, go) => { const li = el('li'), t = el('div'), a = el('div', 'acts'), why = G.warWhy(h.id), x = keyed(btn('開戰', 'mini red', go), 'wr' + h.id); x.disabled = !!why; x.setAttribute('aria-label', `對${h.name}開戰`); t.append(el('b', '', h.name), el('p', '', why ? `${note}。${why}` : note)); a.append(x); li.append(badge(h), t, a); u.append(li); };
         const fight = async (h, get, p) => { if (await ask(`對「${h.name}」開戰？`, [p ? `花費 ${fmt(WAR.cost)} 金幣。先向對方盟主下戰帖，他應戰後，雙方在線的盟員本人上場即時對打，離線的由分身代打。對方 20 秒內沒有應戰，就改打他們的分身。` : `花費 ${fmt(WAR.cost)} 金幣。所有盟員都會到場，離線的由分身代打；線上玩家會收到召集。`, '打倒敵方全部盟員就獲勝，限時 6 分鐘。同一個血盟要隔 1 小時才能再打。'], [[null, '取消', 'alt'], ['y', '開戰', 'red']]) !== 'y' || game !== G) return; const foe = await get(); if (game !== G) return; if (!foe) return toast('對方沒有回應，請稍後再試。'); if (!G.startWar(foe)) toast(G.warWhy(foe.id)); dirty = true; };
         for (const p of rivals) row(p.clan, `玩家${p.name}的血盟，${p.clan.lv} 級`, () => fight(p.clan, async () => { toast('已送出戰帖，等待對方應戰…'); const q = await net.challenge(p.cid); if (!q.why) return q; toast(`${q.why}，改由對方的分身出戰。`); return net.scout(p.cid); }, p)); for (const h of HOUSES) row(h, `約 ${HOUSE_SIZE[h.id]} 人`, () => fight(h, async () => h));
-        return section(`血盟戰爭 ${c.won || 0} 勝 ${c.lost || 0} 敗`, el('p', 'dim', `我方會有 ${1 + c.members.length} 位盟員到場，${G.helpers().length ? `聯盟另外派 ${G.helpers().length} 人一起進攻` : '結盟後聯盟會派人一起進攻'}。獲勝得到金幣，並有機會得到「盟誓」套裝、祝福卷軸或強化卷軸，血盟經驗 +${WAR.exp}。`), u);
+        return section(`血盟戰爭 ${c.won || 0} 勝 ${c.lost || 0} 敗`, el('p', 'dim', `我方會有 ${1 + c.members.length} 位盟員到場，${G.helpers().length ? `聯盟另外派 ${G.helpers().length} 人一起進攻` : '結盟後聯盟會派人一起進攻'}。獲勝得到金幣，並有機會得到「盟誓」套裝、祝福卷軸或強化卷軸，血盟經驗 +${WAR.exp}。`), ...(rivals.length ? [] : [keyed(el('p', '', noRival()), 'nr')]), u);
       };
       const siegeBox = () => { const why = G.siegeWhy(), own = c.castle > Date.now(), kids = [el('p', 'dim', own ? `曙光城由你的血盟佔領，還有 ${dur(c.castle - Date.now())}。全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。` : `10 分鐘內打破城門並打倒守城盟主，就能佔領 3 天。佔領後全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。${net.peers.size ? `目前有 ${net.peers.size} 位玩家在線上，發動時會一起召集。` : '發動時，線上的玩家會一起被召集。'}`)]; if (G.tax() >= 1000 || (G.tax() > 0 && !own)) kids.push(keyed(btn(`領取稅收 ${fmt(G.tax())} 金幣`, 'main', act(() => { const n = G.claimTax(); log('gain', `領取稅收 ${fmt(n)} 金幣。`, true); sfx('drop'); save(); })), 'tx')); if (!own) { const x = keyed(btn(`發動攻城，${fmt(SIEGE.cost)} 金幣`, 'red', act(() => { G.startSiege() || toast(G.siegeWhy()); })), 'sg'); x.disabled = !!why; kids.push(x); if (why) kids.push(el('p', 'dim', why + '。')); } return section('攻城：曙光城', ...kids); };
       const can = [...net.peers.values()].filter(p => !p.clan), inv = el('div', 'acts'); for (const p of can) inv.append(keyed(btn(`邀請${p.name}`, 'mini main', () => inviteClan(p.cid)), 'ci' + p.cid));
