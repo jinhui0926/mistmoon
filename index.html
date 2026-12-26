@@ -1009,7 +1009,7 @@ class Game {
     if (slot === 'weapon') s.equip.weapon = { uid: s.nextUid++, itemId: FAMILY[this.cls.family].ids[0], en: 0 }; else if (slot) delete s.equip[slot]; else s.gear = s.gear.filter(x => x !== g);
     this.afterGear(); this.emit('enchant', { ok: false, it, from }); return false;
   }
-  learn(id) { const s = this.s, k = SKILLS[id]; if (k.cls !== s.classId || id in s.skills || s.lv < k.lv || s.gold < k.gold || !this.map.town) return false; s.gold -= k.gold; s.skills[id] = true; if (k.fx) this.recalc(); return true; }
+  learn(id) { const s = this.s, k = SKILLS[id]; if (k.cls !== s.classId || id in s.skills || s.lv < k.lv || s.gold < k.gold) return false; s.gold -= k.gold; s.skills[id] = true; if (k.fx) this.recalc(); return true; }
   addStat(k) { const s = this.s; if (s.pts < 1 || s.stats[k] >= CONFIG.statCap) return false; s.pts--; s.stats[k]++; this.recalc(); return true; }
   /* ---------- 寵物與召喚物 ---------- */
   makePet(src, o) { const m = MONSTERS[src.kind], p = { id: this.uid++, pet: true, party: true, src: o ? null : src, kind: src.kind, name: src.name, lv: src.lv, hue: m.hue || 0, art: m.art || m.id, h: Math.min(96, m.h * 0.85), range: m.atk === 'melee' ? 64 : 180, atk: m.atk, x: 0, y: 0, px: 0, py: 0, dir: 1, atkT: 500, down: 0, target: null, moving: false, fx: {}, hp: 1e9, ...o }; return this.petStat(p); }
@@ -2463,10 +2463,10 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       for (const g of gear) grid.append(keyed(cell(ITEMS[g.itemId], { en: g.en, bl: g.bl, no: !game.canEquip(ITEMS[g.itemId]), on: sel && sel.uid === g.uid, f: act(() => { sel = { uid: g.uid }; }) }), 'g' + g.uid));
       for (const id in s.stack) grid2.append(keyed(cell(ITEMS[id], { n: s.stack[id], on: sel && sel.id === id, f: act(() => { sel = { id }; }) }), 's' + id));
       detail(box); const best = keyed(btn('穿上最好的裝備', 'mini', act(() => { const n = game.wearBest().length; toast(n ? `換上了 ${n} 件更好的裝備。` : '身上已經是最好的裝備。'); save(); })), 'wb');
-      return [section('全身裝備', worn, best), box, section(`裝備 ${s.gear.length} / ${CONFIG.bagLimit}`, gear.length ? grid : el('p', 'dim', '還沒有多的裝備，怪物有機會掉落。')), section('物品', Object.keys(s.stack).length ? grid2 : el('p', 'dim', '背包空空的。')), section('套裝圖鑑', book())];
+      const toBank = keyed(btn('打開倉庫', 'mini', () => { selectTab('bank'); bankSync(); }), 'ob');
+      return [section('全身裝備', worn, best, toBank), box, section(`裝備 ${s.gear.length} / ${CONFIG.bagLimit}`, gear.length ? grid : el('p', 'dim', '還沒有多的裝備，怪物有機會掉落。')), section('物品', Object.keys(s.stack).length ? grid2 : el('p', 'dim', '背包空空的。')), section('套裝圖鑑', book())];
     },
     bank() {
-      if (!game.map.town) return [section('倉庫', el('p', 'dim', '倉庫管理員在村莊裡，回到村莊才能使用。'))];
       const s = game.s, b = bankRead(), usable = it => !it.slot || game.canEquip(it), sortG = (a, b) => ITEMS[b.itemId].tier - ITEMS[a.itemId].tier || (b.bl || 0) - (a.bl || 0) || (b.en || 0) - (a.en || 0), g1 = el('div', 'grid'), g2 = el('div', 'grid'), other = s.gear.filter(g => !usable(ITEMS[g.itemId]));
       for (const g of [...s.gear].sort(sortG)) g1.append(keyed(cell(ITEMS[g.itemId], { en: g.en, bl: g.bl, no: !usable(ITEMS[g.itemId]), f: () => bankMove(k => game.store(k, { uid: g.uid })) }), 'bi' + g.uid)); for (const id in s.stack) g1.append(keyed(cell(ITEMS[id], { n: s.stack[id], f: () => bankMove(k => game.store(k, { id }, s.stack[id])) }), 'bs' + id));
       const held = [], sum = {}; for (const q of b.items) if (q.n) { if (sum[q.itemId]) sum[q.itemId].n += q.n; else held.push(sum[q.itemId] = { ...q, stack: true }); } else if (q.itemId) held.push(q);
@@ -2475,16 +2475,16 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       const moveGold = (out, n) => { let m = 0; if (!(n > 0)) return toast('請先輸入金額。'); if (!(out ? vault : Math.floor(s.gold))) return toast(out ? '倉庫裡沒有金幣。' : '身上沒有金幣。'); bankMove(k => m = out ? game.fetchGold(k, n) : game.storeGold(k, n)); if (m) { log('gain', `${out ? '從倉庫領出' : '存入倉庫'} ${fmt(m)} 金幣。`); bankAmt = ''; } };
       for (const [t, out, n, c] of [['存入', 0, 0, 'main'], ['領出', 1, 0, ''], ['全部存入', 0, 1e15, 'alt'], ['全部領出', 1, 1e15, 'alt']]) acts.append(keyed(btn(t, 'mini ' + c, () => moveGold(out, n || Math.floor(+bankAmt))), 'bg' + t)); gold.append(amt, acts);
       const all = keyed(btn(`存入 ${other.length} 件其他職業的武器`, 'main', () => bankMove(k => { let n = 0; for (const g of other) if (game.store(k, { uid: g.uid })) n++; return n; })), 'ba'); all.disabled = !other.length;
-      return [section('倉庫管理員', el('p', 'dim', `同一個帳號的角色共用這個倉庫。點一下就能存入或領出。${bankNote}`), all), section(`倉庫金幣 ${fmt(vault)}`, el('p', 'dim', `身上有 ${fmt(s.gold)} 金幣。存在倉庫的金幣，倒下時不會掉。`), gold), section(`倉庫 ${bankUsed(b)} / ${BANK_MAX}，點一下領出`, held.length ? g2 : el('p', 'dim', '倉庫是空的。')), section('背包，點一下存入', g1.children.length ? g1 : el('p', 'dim', '背包空空的。'))];
+      return [keyed(btn('回到背包', 'mini alt', () => selectTab('bag')), 'bb'), section('倉庫管理員', el('p', 'dim', `同一個帳號的角色共用這個倉庫。點一下就能存入或領出。${bankNote}`), all), section(`倉庫金幣 ${fmt(vault)}`, el('p', 'dim', `身上有 ${fmt(s.gold)} 金幣。存在倉庫的金幣，倒下時不會掉。`), gold), section(`倉庫 ${bankUsed(b)} / ${BANK_MAX}，點一下領出`, held.length ? g2 : el('p', 'dim', '倉庫是空的。')), section('背包，點一下存入', g1.children.length ? g1 : el('p', 'dim', '背包空空的。'))];
     },
     skill() {
       const s = game.s, all = skillsOf(s.classId).sort((a, b) => a.lv - b.lv), line = k => {
         const li = el('li'), has = k.id in s.skills, ic = el('div', 'sk' + (has ? '' : ' off')), t = el('div'), kind = { hit: '單體攻擊', aoe: '範圍攻擊', heal: k.all ? '全隊治療' : '治療', buff: '全隊增益', summon: '召喚' }[k.kind]; t.append(el('b', '', k.name), el('p', '', k.fx ? `${k.desc}` : `${kind}。${k.desc}。魔力 ${game.cost(k)}，冷卻 ${k.cd / 1000} 秒`));
         let a; if (has && k.fx) a = el('span', 'on', '常駐'); else if (has) { a = el('label', 'switch'); const c = el('input'); c.type = 'checkbox'; c.checked = s.skills[k.id]; keyed(c, 'au' + k.id); c.onchange = act(() => { s.skills[k.id] = c.checked; }); a.append(c, '自動'); }
-        else { a = keyed(btn(s.lv < k.lv ? `${k.lv} 級` : `${fmt(k.gold)} 金幣`, 'mini', act(() => { if (game.learn(k.id)) { sfx('enchant_ok'); log('lvup', `學會了「${k.name}」！`, true); save(); } })), 'le' + k.id); a.disabled = s.lv < k.lv || s.gold < k.gold || !game.map.town; a.setAttribute('aria-label', `學習${k.name}，${a.textContent}`); }
+        else { a = keyed(btn(s.lv < k.lv ? `${k.lv} 級` : `${fmt(k.gold)} 金幣`, 'mini', act(() => { if (game.learn(k.id)) { sfx('enchant_ok'); log('lvup', `學會了「${k.name}」！`, true); save(); } })), 'le' + k.id); a.disabled = s.lv < k.lv || s.gold < k.gold; a.setAttribute('aria-label', `學習${k.name}，${a.textContent}`); }
         const im = pic(iconOf(k)); if (k.art) im.style.objectFit = 'contain'; ic.append(im); li.append(ic, t, a); return li;
       }, group = f => { const ul = el('ul', 'list'); ul.append(...all.filter(f).map(line)); return ul; }, got = f => `${all.filter(k => f(k) && k.id in s.skills).length} / ${all.filter(f).length}`;
-      return [section(`主動魔法 ${got(k => !k.fx)}`, el('p', 'dim', game.map.town ? '魔法老師就在這裡，可以學習新的魔法。勾選「自動」會在適當時機施放。' : '要學新魔法，請到村莊找魔法老師。勾選「自動」會在適當時機施放。'), group(k => !k.fx)), section(`被動技能 ${got(k => k.fx)}`, el('p', 'dim', '學會後永遠有效，不用施放。'), group(k => k.fx))];
+      return [section(`主動魔法 ${got(k => !k.fx)}`, el('p', 'dim', '等級和金幣足夠，點右邊的按鈕就能學，在哪裡都可以。勾選「自動」會在適當時機施放。'), group(k => !k.fx)), section(`被動技能 ${got(k => k.fx)}`, el('p', 'dim', '學會後永遠有效，不用施放。'), group(k => k.fx))];
     },
     map() {
       const s = game.s, box = el('div', 'world'), here = game.map; box.append(pic('world', 'wbg'));
@@ -2605,7 +2605,7 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
     const g = $('game'), phone = matchMedia('(max-width:720px)').matches; if (phone && g.classList.contains('open') && t === tab && !focus) { g.classList.remove('open'); flushLog(true); }
     else if (phone && focus !== 'init') g.classList.add('open');
     tab = t; const open = !phone || g.classList.contains('open');
-    for (const b of document.querySelectorAll('.tabs button')) { const o = b.dataset.tab === t; b.setAttribute('aria-selected', o && open); b.tabIndex = o ? 0 : -1; if (o && focus === true) b.focus(); }
+    for (const b of document.querySelectorAll('.tabs button')) { const o = b.dataset.tab === t; b.setAttribute('aria-selected', (o || (t === 'bank' && b.dataset.tab === 'bag')) && open); b.tabIndex = o ? 0 : -1; if (o && focus === true) b.focus(); }
     $('side').setAttribute('aria-labelledby', 'tab-' + t); $('side').scrollTop = 0; draw();
   }
 
