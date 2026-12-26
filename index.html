@@ -130,6 +130,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
 .hero-card{position:relative}.rn{position:absolute;right:6px;top:6px}.rename{width:100%;padding:8px 10px;margin-top:8px;border:2.5px solid var(--ink);border-radius:10px;font:inherit}
 .cell.holy{box-shadow:0 0 0 2px #ffc83d,0 0 9px 2px #ffd96b}.cell.holy::before{content:"✦";position:absolute;right:3px;top:0;z-index:2;color:#e09a00;text-shadow:0 0 2px #fff,0 0 3px #fff;font-size:14px}
 .daily li{grid-template-columns:1fr}.daily .bar{margin:4px 0 0!important}
+.how{font-size:13.5px;margin-top:6px}.how summary{cursor:pointer;font-weight:800;color:var(--teal);padding:4px 0}.how ul{margin:0 0 7px;padding-left:1.2em}
 #invite{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 12px;font-weight:800;width:max-content;max-width:94%}
 #voyage{position:absolute;inset:0;z-index:6;background:#4aa7c4;overflow:hidden}#voyBg{width:100%;height:100%;object-fit:fill}#ship{position:absolute;width:0;height:0}#shipI{position:absolute;width:88px;left:-44px;top:-70px}#voyT{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 18px}
 .world{position:relative;border:3px solid var(--ink);border-radius:14px;overflow:hidden;aspect-ratio:16/9;margin-bottom:8px;background:#58b3cf}.wbg{width:100%;height:100%;object-fit:fill;display:block}.node{position:absolute;transform:translate(-50%,-50%);background:#fff6e0;border:2px solid var(--ink);border-radius:9px;padding:1px 6px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}.node.town{background:#ffd982}.node.here{background:var(--c1);color:#fff;box-shadow:0 0 0 3px #fff}.node.lock{background:#cfc5b4;color:#6b5a4c}
@@ -535,6 +536,17 @@ const BANK_MAX = 100;
 
 /* ---------- 血盟每日任務：盟主與盟員都能做，完成後血盟得到經驗，自己得到金幣 ---------- */
 const DAILY = [['kill', 300, 150, 3000, '打倒 300 隻怪物'], ['kill', 1000, 350, 8000, '打倒 1,000 隻怪物'], ['mate', 200, 200, 4000, '和隊友一起打倒 200 隻怪物'], ['elite', 10, 150, 4000, '打倒 10 隻首領'], ['raid', 3, 150, 5000, '打倒 3 名紅人或敵盟'], ['boss', 2, 250, 10000, '打倒 2 隻 BOSS']];
+
+/* ---------- 素質每點的影響（對應 core.js 的 derive），攻略與遊戲內共用 ---------- */
+const mainOf = k => CLASS_IDS.filter(c => CLASSES[c].main === k).map(c => CLASSES[c].name).join('、');
+const STAT_RULES = {
+  str: [`只影響${mainOf('str')}的攻擊`, '每 2 點：傷害 +1', '每 1 點：命中 +0.8'],
+  dex: ['所有職業，從第 11 點起算：', '每 1 點：迴避 +0.7%、暴擊 +0.4%', '每 3 點：防禦 +1', `${mainOf('dex')}另外：每 2 點傷害 +1，每 1 點命中 +0.8`],
+  con: ['每 2 點：生命上限增加，等級越高加越多（1 級 +2、20 級 +18、40 級 +34）', '每 1 點：每秒回復生命 +0.02'],
+  int: ['從第 13 點起算，每 1 點：魔法消耗 -1.2%，最多 -35%', `${mainOf('int')}另外：每 2 點傷害 +1，每 1 點命中 +0.8`],
+  wis: ['每 2 點：魔力上限增加，等級越高加越多（1 級 +1、20 級 +11、40 級 +21）', '每 1 點：每秒回復魔力 +0.026', '從第 11 點起算，每 1 點：魔法傷害減免與抵抗相消術 +1.2%，最多 35%'],
+  cha: ['從第 11 點起算，每 1 點：金幣與掉寶 +2%、商店折扣 +1%（最多 20%）', '每 5 點：出擊寵物 +1 隻（10 點 1 隻，最多 5 隻）', '每 4 點：召喚物 +1 隻（10 點 1 隻，最多 6 隻）', '每 4 點：血盟名額 +3（王族）', '馴養、招募盟員和結盟也比較容易成功']
+};
 </script>
 <!-- 2. 核心邏輯：即時戰場與角色成長，不碰畫面，只透過 emit 通知介面 -->
 <script id="core">
@@ -2403,7 +2415,7 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
     if ((miniN = (miniN + 1) % 3) === 0) { Field.mini(game, $('mini')); const m = game.map, a = m.lvs && advise(m, s.lv); set('lvTip', a ? `怪物 Lv ${m.lvs}　${a[0]}` : m.town ? '安全區' : ''); }
     partyBar(); const dot = game.s.pts > 0, can = skillsOf(s.classId).some(k => !(k.id in s.skills) && s.lv >= k.lv && s.gold >= k.gold); mark('char', dot); mark('skill', can);
   }
-  let partySig = '', miniN = 0;
+  let howOpen = false, partySig = '', miniN = 0;
   function partyBar() {
     const m = game.folk.filter(f => f.party), sig = m.map(f => f.id).join(), box = $('party'), HEALS = { power: 'p2', guard: 'k2', swift: 'e2', veil: 'n2', royal: 'p5', clone: 'n5' };
     if (sig !== partySig) { partySig = sig; box.replaceChildren(...m.map(f => { const b = el('button', f.remote ? 'pl' : ''), t = el('span', 'nm', f.name), h = el('span', 'b h'), p = el('span', 'b m'); h.append(el('i')); p.append(el('i')); b.append(pic(`face_${f.cls}_${f.gender}`, 'pf'), t, el('span', 'lv'), h, p, el('span', 'fx')); b.setAttribute('aria-label', `隊友${f.name}`); b.onclick = () => { const x = game.folk.find(x => x.id === f.id); if (x) meet(x); }; return b; })); }
@@ -2435,7 +2447,8 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       const s = game.s, d = game.d, c = game.cls, h = game.sessionMs / 3600000, rate = h > .005 ? game.sessionExp / h : 0;
       const card = el('div', 'hero-card'), im = el('img'), t = el('div'); im.src = ART[qKey(s.classId, s.gender)]; im.alt = title(s); t.append(el('span', '', s.name), el('span', '', title(s))); card.append(im, t); if (!s.renamed) card.append(keyed(btn('改名', 'mini alt rn', renameHero), 'rn'));
       const ul = el('ul', 'ptrow'); for (const k in STAT_NAMES) { const li = el('li'), b = keyed(btn('+', '', act(() => { game.addStat(k) && sfx('click'); })), 'st' + k); b.disabled = !s.pts || s.stats[k] >= CONFIG.statCap; b.setAttribute('aria-label', `增加${STAT_NAMES[k]}`); li.title = STAT_HELP[k]; li.append(STAT_NAMES[k], el('b', '', s.stats[k]), b); ul.append(li); }
-      return [card, section(s.pts ? `素質，可分配 ${s.pts} 點` : '素質', ul, el('p', 'dim', `每升 ${CONFIG.pointEvery} 級得到 1 點。`)),
+      const how = el('details', 'how'); how.open = howOpen; how.ontoggle = () => { howOpen = how.open; }; how.append(el('summary', '', '每點素質有什麼影響？')); for (const k in STAT_RULES) { const u = el('ul'); for (const t of STAT_RULES[k]) u.append(el('li', '', t)); how.append(el('b', '', STAT_NAMES[k] + (k === c.main ? '（你的主要素質）' : '')), u); }
+      return [card, section(s.pts ? `素質，可分配 ${s.pts} 點` : '素質', ul, el('p', 'dim', `每升 ${CONFIG.pointEvery} 級得到 1 點。`), how),
         section('魅力帶來的名額', rows([['出擊寵物', `${petMax(s)} 隻`], ['召喚物', ['mage', 'elf'].includes(s.classId) ? `${summonMax(s)} 隻` : '法師、妖精專用'], ['血盟人數', s.classId === 'prince' ? `${clanCap(s)} 人` : '王族專用'], ['馴養加成', `+${Math.round(s.stats.cha * 1.2)}%`]])),
         section('種族相剋', el('p', 'dim', `${vsText(game.cls.family)}。${game.cls.name}專長：${RACES[CLASS_VS[s.classId]][0]}系再 +10%。${d.holy ? `祝福武器：BOSS 與不死系 +${d.holy * 100}%。` : ''}`)),
         section('能力', rows([['傷害', `${d.minDmg} ~ ${d.maxDmg}`], ['防禦 (AC)', d.ac], ['命中', '+' + Math.round(d.hit)], ['迴避', Math.round(d.eva) + '%'], ['暴擊', Math.round(d.crit * 100) + '%'], ['攻擊間隔', (d.interval / game.buff('haste') / 1000).toFixed(2) + ' 秒'], ['攻速加成', `×${game.buff('haste').toFixed(2)}`], ['移速加成', `×${game.buff('move').toFixed(2)}`], ['生命回復', d.hpRegen.toFixed(1) + '/秒'], ['魔力回復', d.mpRegen.toFixed(1) + '/秒'], ['魔力消耗', '-' + Math.round((1 - d.mpCost) * 100) + '%'], ['魔法減傷', Math.round(d.resist * 100) + '%'], ['掉寶與金幣', '+' + Math.round((d.luck - 1) * 100) + '%'], ['商店折扣', Math.round(d.discount * 100) + '%']])),
