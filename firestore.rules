@@ -1,11 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 每位玩家只能讀寫自己的 8 個角色欄位
+    // 每位玩家只能讀寫自己的 8 個角色欄位和共用倉庫
     match /users/{uid}/slots/{slotId} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && slotId in ['1', '2', '3', '4', '5', '6', '7', '8']
+        && slotId in ['1', '2', '3', '4', '5', '6', '7', '8', 'bank']
         && request.resource.data.keys().hasOnly(['slotId', 'rev', 'updatedAt', 'data', 'summary'])
         && request.resource.data.rev is int
         && (request.resource.data.data == null
