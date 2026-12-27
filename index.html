@@ -163,6 +163,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
 .tal{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:7px 0}.tal+.tal{border-top:2px dashed var(--line)}.tal p{margin:0;font-size:13.5px}.tal b small{font-weight:700;color:#8a5a00;margin-left:6px}
 .diffs{display:flex;gap:6px;margin:4px 0}.diffs button[aria-pressed=true]{outline:3px solid var(--ink)}.rank{width:100%;border-collapse:collapse;font-size:14px}.rank td{padding:4px 3px;border-bottom:1.5px dashed var(--line)}.rank td:last-child{text-align:right;font-weight:800}.rank .me{color:#c02a1d;font-weight:800}
 @media(max-width:720px){#view{bottom:122px!important}}
+.seg{position:sticky;top:0;z-index:4;display:flex;gap:4px;margin-bottom:10px;padding:4px;background:#e9d9b8;border:2.5px solid var(--ink);border-radius:12px}.seg button{flex:1 1 auto;min-width:0;border:0;border-radius:8px;background:none;font:inherit;font-weight:800;font-size:14px;padding:7px 4px;color:var(--ink);cursor:pointer;white-space:nowrap}.seg button:hover{background:#fff6e0}.seg button[aria-pressed=true]{background:#c0392b;color:#fff}
 </style>
 </head>
 <body>
@@ -172,7 +173,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
   <h1 class="logo">霧月遠征</h1>
   <div class="menubar card"><div id="account"></div><details class="sound"><summary>聲音設定</summary><div class="card" data-audio></div></details></div>
   <ol id="slotGrid" aria-label="角色欄位"></ol>
-  <p class="fine"><button type="button" class="ver" id="verBtn">版本 9.0（2026-12-27 01:12 更新）</button><br><a href="https://jinhui0926.github.io/mistmoon/guide/" target="_blank" rel="noopener">攻略網站</a>　個人研究與娛樂用的非營利原創作品。圖像由 Gemini 生成，音樂與音效為即時合成。</p>
+  <p class="fine"><button type="button" class="ver" id="verBtn">版本 9.1（2026-12-27 13:19 更新）</button><br><a href="https://jinhui0926.github.io/mistmoon/guide/" target="_blank" rel="noopener">攻略網站</a>　個人研究與娛樂用的非營利原創作品。圖像由 Gemini 生成，音樂與音效為即時合成。</p>
 </main>
 
 <main id="create" hidden>
@@ -222,7 +223,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
 
 <!-- 1. 遊戲資料：新增職業、技能、物品、怪物、地圖只需要改這一段 -->
 <script id="data">
-const GAME_VERSION = '9.0', GAME_BUILT = '2026-12-27 01:12';
+const GAME_VERSION = '9.1', GAME_BUILT = '2026-12-27 13:19';
 const CONFIG = {
   saveKey: 'mistmoon.save', saveVersion: 1, autosaveMs: 10000,
   tickMs: 50, maxCatchUpMs: 10 * 60 * 1000,      // 分頁在背景被瀏覽器降速時，最多補算 10 分鐘
@@ -520,6 +521,7 @@ add('potion_green2', { name: '強效薄荷藥水', icon: '速', type: 'potion', 
 add('potion_dew', { name: '月露蜜釀', icon: '露', type: 'potion', buff: 'dew', ms: 180000, tier: 2, price: 600, classes: ['elf', 'night'], art: 'i_potion_blue', hue: 150 });
 add('potion_muse', { name: '星語熱茶', icon: '茶', type: 'potion', buff: 'muse', ms: 180000, tier: 2, price: 600, classes: ['mage', 'dream'], art: 'i_potion_cocoa', hue: 210 });
 SHOP_GOODS.splice(SHOP_GOODS.indexOf('potion_cocoa') + 1, 0, 'potion_green2', 'potion_dew', 'potion_muse');
+const AUTO_KEEP = 10000;   // 自動購買時身上至少保留的金幣
 const SPEED_POTS = ['potion_green2', 'potion_green', 'potion_cocoa', 'potion_dew', 'potion_muse'];
 Object.assign(CONFIG, { hasteMax: 3, moveMax: 2, kiteAt: 0.3, kiteEnd: 0.55 });
 
@@ -693,7 +695,7 @@ function newSave(name, classId, gender, stats) {
     stats: { ...(stats || c.base) }, pts: stats ? 0 : CONFIG.createPoints,
     nextUid: 2, equip: { weapon: { uid: 1, itemId: FAMILY[c.family].ids[0], en: 0 } },
     gear: [], stack: { potion_red: 10 }, party: [], visited: ['moonport', 'moonfall_isle'], buffs: {}, morph: null, skills: {}, mapId: 'moonfall_isle',
-    settings: { restBelow: 35, auto: true, hpPot: 50, mpPot: 20, usePot: true, useHaste: false, kite: true, autoSell: false, autoParty: false, autoWear: true, help: true, follow: true, view: 30, size: 85 }, clan: null, clanRef: null, renamed: false, pets: [], daily: { d: '', gold: 0, n: {}, got: [] },
+    settings: { restBelow: 35, auto: true, hpPot: 50, mpPot: 20, usePot: true, useHaste: false, buyHaste: false, kite: true, autoSell: false, autoParty: false, autoWear: true, help: true, follow: true, view: 30, size: 85 }, clan: null, clanRef: null, renamed: false, pets: [], daily: { d: '', gold: 0, n: {}, got: [] },
     worldAt: 0, re: 0, tal: {}, codex: {}, title: '', titles: [], cnt: { dodge: 0, brk: 0, world: 0, hard: 0, night: 0 }, tower: { wk: 0, best: 0, last: 0, top: 0, back: '' }, diff: {}, clear: {}, kills: 0, deaths: 0, playMs: 0, lastSaveTime: Date.now()
   };
 }
@@ -1265,8 +1267,10 @@ class Game {
       if (s.hp < this.d.maxHp * q.hpPot / 100) { const have = ['potion_sky', 'potion_gold', 'potion_white', 'potion_orange', 'potion_red'].filter(i => s.stack[i]), id = have.find(i => ITEMS[i].heal <= miss * 1.3) || have.at(-1); if (id && this.drink(id)) { this.potCd = 900; return; } }
       if (s.mp < this.d.maxMp * q.mpPot / 100 && Object.values(s.skills).some(Boolean) && ((s.stack.potion_deep && this.d.maxMp > 250 && this.drink('potion_deep')) || (s.stack.potion_blue && this.drink('potion_blue')) || (s.stack.potion_deep && this.drink('potion_deep')))) { this.potCd = 900; return; }
     }
-    if (q.useHaste && this.mobs.some(b => b.angry)) for (const id of SPEED_POTS) if (s.stack[id] && !this.fx[ITEMS[id].buff] && !(id === 'potion_green' && this.fx.green2) && this.drink(id)) { this.potCd = 900; return; }
+    if (q.useHaste && this.mobs.some(b => b.angry)) for (const id of SPEED_POTS) if ((s.stack[id] || q.buyHaste && !this.fx[ITEMS[id].buff] && this.speedBuys().includes(id) && s.gold - this.buyPrice(id) >= AUTO_KEEP && this.buy(id)) && !this.fx[ITEMS[id].buff] && !(id === 'potion_green' && this.fx.green2) && this.drink(id)) { this.potCd = 900; return; }
   }
+  /* 自動購買的速度藥水：一種薄荷，加上職業專用飲品 */
+  speedBuys() { const s = this.s, mint = s.lv >= ITEMS.potion_green2.lv ? 'potion_green2' : 'potion_green'; return SPEED_POTS.filter(i => i === mint || (ITEMS[i].classes && ITEMS[i].classes.includes(s.classId))); }
   /* 強化：安定值內必定成功，超過後失敗會消失 */
   enchantRate(g) { const it = ITEMS[g.itemId], over = g.en - it.safe; return over < 0 ? 1 : CONFIG.enchantRate[Math.min(over, 3)]; }
   enchant(uid, scroll) {
@@ -2896,6 +2900,13 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
   async function rankPush() { const s = game.s, t = game.towerWeek(); if (!rankOn() || !t.best) return; const { F, db } = Cloud.raw(); try { await F.setDoc(F.doc(db, 'tower', String(t.wk), 'r', `${user.uid}~${s.cid}`), { name: s.name, cls: s.classId, lv: s.lv, re: s.re, f: t.best, at: F.serverTimestamp() }); rankAt = 0; if (tab === 'tower') rankLoad(); } catch (e) { rankFail(e); } }
   const rankFail = e => { rankNote = /permission/i.test(e.code || '') ? '排名需要更新 Firebase 規則才能使用。' : '暫時讀不到排名，請稍後再試。'; dirty = true; };
   async function rankLoad() { if (!rankOn() || Date.now() - rankAt < 15000) return; rankAt = Date.now(); const { F, db } = Cloud.raw(); try { const q = await F.getDocs(F.query(F.collection(db, 'tower', String(weekNo()), 'r'), F.orderBy('f', 'desc'), F.limit(20))); ranks = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => Object.hasOwn(CLASSES, d.cls)); rankNote = ''; } catch (e) { rankFail(e); } dirty = true; }
+  /* 分頁裡的第二層：一次只看一塊 */
+  const sub2 = { party: 'team', clan: 'home', shop: 'potion' };
+  const pages = (key, list) => {
+    if (!list.some(q => q[0] === sub2[key])) sub2[key] = list[0][0];
+    const bar = el('div', 'seg'); for (const [id, name] of list) { const b = keyed(el('button', '', name), `u-${key}-${id}`); b.type = 'button'; b.setAttribute('aria-pressed', id === sub2[key]); b.onclick = () => { sub2[key] = id; $('side').scrollTop = 0; dirty = true; draw(); }; bar.append(b); }
+    return [bar, ...list.find(q => q[0] === sub2[key])[2]];
+  };
   const PANES = {
     tower() {
       const s = game.s, t = game.towerWeek(), cp = game.towerFrom(), T = game.tower, on = game.map.tower && T, kids = [], days = 7 - (Math.floor((Date.now() + 288e5) / 864e5) + 3) % 7;
@@ -2990,8 +3001,8 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       if (net.pt) { const l = el('label', 'switch'), c = keyed(el('input'), 'fo'); c.type = 'checkbox'; c.checked = s.settings.follow; c.onchange = () => { s.settings.follow = c.checked; }; l.append(c, '跟隨隊長換地圖'); if (!net.leading) kids.push(l); else kids.push(el('p', 'dim', '你是隊長，隊友會跟著你換地圖。')); kids.push(keyed(btn('離開玩家隊伍', 'red', () => net.quit()), 'pq')); }
       else kids.push(keyed(btn('開新視窗', 'alt', () => window.open(location.href, '_blank', 'noopener')), 'nw'));
       const pl = el('ul', 'list mates'); s.pets.forEach((p, i) => { const m = MONSTERS[p.kind], q = G.pack.find(x => x.src === p), li = el('li'), t = el('div'), a = el('div', 'acts'), im = pic(m.art || m.id, 'mon'); if (m.hue) im.style.filter = `hue-rotate(${m.hue}deg)`; t.append(el('b', '', `${p.name}${p.evo ? `・${EVO[p.evo - 1].name}` : ''}　Lv ${p.lv}`), el('p', '', q ? q.down ? '倒下了，正在恢復' : `生命 ${fmt(q.hp)}/${fmt(q.maxHp)}，傷害約 ${Math.round(q.dmg)}` : '休息中')); { const e = EVO[p.evo || 0], have = s.stack.evo_stone || 0; if (e) { const b = keyed(btn('進化', 'mini', act(async () => { if (p.lv < e.lv || have < e.n) return toast(`進化成${e.name}需要寵物 ${e.lv} 級和 ${e.n} 顆進化石，你有 ${have} 顆。`); if (await ask(`讓${p.name}進化？`, `花費 ${e.n} 顆進化石，變成${e.name}型態。體型變大、能力提高，還有機會幫你打斷 BOSS 的大絕。`, [[null, '取消', 'alt'], ['y', '進化', 'main']]) === 'y' && game === G) G.evolve(p); })), 'pe' + i); if (p.lv < e.lv || have < e.n) b.classList.add('alt'); a.append(b); } } a.append(keyed(btn(p.out ? '休息' : '出擊', p.out ? 'mini alt' : 'mini main', act(() => { G.sendPet(p, !p.out) || toast(`魅力只夠帶 ${petMax(s)} 隻寵物。`); save(); })), 'pz' + i), keyed(btn('放生', 'mini red', act(async () => { if (await ask(`放生${p.name}？`, '放生後就找不回來了。', [[null, '取消', 'alt'], ['y', '放生', 'red']]) !== 'y' || game !== G) return; G.freePet(p); dirty = true; save(); })), 'pf' + i)); li.append(im, t, a); pl.append(li); });
-      const tm = keyed(btn(`馴養目前的目標（角笛 ${s.stack.horn || 0}）`, 'main', act(tame)), 'tm'); out.push(section(`寵物 出擊 ${G.pack.filter(p => p.src).length} / ${petMax(s)}`, el('p', 'dim', `先點一隻怪物，再吹角笛。牠的血越少、你的魅力越高，越容易成功。最多養 ${PET_BAG} 隻。`), tm, s.pets.length ? pl : el('p', 'dim', '還沒有寵物。')));
-      out.push(section('線上玩家', ...kids)); return out;
+      const tm = keyed(btn(`馴養目前的目標（角笛 ${s.stack.horn || 0}）`, 'main', act(tame)), 'tm'); const pets = (section(`寵物 出擊 ${G.pack.filter(p => p.src).length} / ${petMax(s)}`, el('p', 'dim', `先點一隻怪物，再吹角笛。牠的血越少、你的魅力越高，越容易成功。最多養 ${PET_BAG} 隻。`), tm, s.pets.length ? pl : el('p', 'dim', '還沒有寵物。')));
+      return pages('party', [['team', `隊伍 ${G.partySize()}`, out], ['pets', `寵物 ${s.pets.length}`, [pets]], ['net', `線上玩家 ${net.peers.size}`, [section('線上玩家', ...kids)]]]);
     },
     clan() {
       const G = game, s = G.s, info = G.clanInfo(), badge = c => { const e = el('span', 'emblem', EMBLEMS[c.emblem][0]); e.style.background = EMBLEMS[c.emblem][1]; return e; }, perk = lv => `全盟經驗 +${(lv * CLAN.expPer * 100).toFixed(1)}%、傷害 +${Math.round(lv * CLAN.dmgPer * 100)}%`;
@@ -3006,7 +3017,7 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       const leftD = CLAN.dayGold - G.donated(), don = el('div', 'acts'); for (const n of [1000, 10000, 50000]) { const x = keyed(btn(`捐 ${fmt(n)}`, 'mini', act(() => { const g = G.donate(n); if (g) { sfx('drop'); log('gain', `捐獻 ${fmt(g)} 金幣，血盟經驗 +${fmt(g / CLAN.donate * CLAN.donateExp)}。`); save(); } })), 'cd' + n); x.disabled = s.gold < Math.min(n, Math.max(CLAN.donate, leftD)) || leftD < CLAN.donate; don.append(x); }
       const giving = section('捐獻', el('p', 'dim', `每 ${fmt(CLAN.donate)} 金幣換 ${CLAN.donateExp} 血盟經驗，你今天還能捐 ${fmt(leftD)}。`), don), q = G.today(), tasks = el('ul', 'list daily'); DAILY.forEach(([k, need, exp, gold, name], i) => { const li = el('li'), t = el('div'), n = Math.min(need, q.n[k] || 0), ok = q.got.includes(i), b = el('div', 'bar xp'), f = el('i'); f.style.transform = `scaleX(${n / need})`; b.append(f, el('span', '', ok ? '已完成' : `${fmt(n)} / ${fmt(need)}`)); t.append(el('b', ok ? 'on' : '', name), el('p', '', `血盟經驗 +${exp}，自己得到 ${fmt(gold)} 金幣`), b); li.append(t); tasks.append(li); });
       const daily = section(`每日任務 ${q.got.length} / ${DAILY.length}`, el('p', 'dim', '每天凌晨重新開始，完成就自動領獎。'), tasks);
-      if (!s.clan) return [section('血盟', head), section('外交', el('p', 'dim', HOUSES.map(h => `${h.name}：${REL[G.relOf(h.id)][0]}`).join('、') + '。由盟主決定。')), section('我的貢獻', el('p', '', `累計 ${fmt(s.clanRef.given || 0)} 點血盟經驗${s.clanRef.pend ? `，其中 ${fmt(s.clanRef.pend)} 點等盟主上線時送達` : ''}。`), el('p', 'dim', '每打倒一隻怪物 +1、首領 +5、BOSS +50。')), daily, giving, section('管理', keyed(btn('離開血盟', 'red', act(async () => { if (await ask('離開血盟？', '會失去血盟加成，之後要重新被邀請才能加入。', [[null, '取消', 'alt'], ['y', '離開', 'red']]) !== 'y' || game !== G) return; net.send({ t: 'cbye', id: s.clanRef.id }); s.clanRef = null; dirty = true; save(); })), 'cl'))];
+      if (!s.clan) return pages('clan', [['home', '血盟', [section('血盟', head), section('外交', el('p', 'dim', HOUSES.map(h => `${h.name}：${REL[G.relOf(h.id)][0]}`).join('、') + '。由盟主決定。')), section('我的貢獻', el('p', '', `累計 ${fmt(s.clanRef.given || 0)} 點血盟經驗${s.clanRef.pend ? `，其中 ${fmt(s.clanRef.pend)} 點等盟主上線時送達` : ''}。`), el('p', 'dim', '每打倒一隻怪物 +1、首領 +5、BOSS +50。')), section('管理', keyed(btn('離開血盟', 'red', act(async () => { if (await ask('離開血盟？', '會失去血盟加成，之後要重新被邀請才能加入。', [[null, '取消', 'alt'], ['y', '離開', 'red']]) !== 'y' || game !== G) return; net.send({ t: 'cbye', id: s.clanRef.id }); s.clanRef = null; dirty = true; save(); })), 'cl'))]], ['task', `任務 ${q.got.length}/${DAILY.length}`, [daily, giving]]]);
       const c = s.clan, lv = info.lv, lo = CLAN.need[lv - 1], hi = CLAN.need[lv], b = el('div', 'bar xp'), f = el('i'); f.style.transform = `scaleX(${hi ? (c.exp - lo) / (hi - lo) : 1})`; b.append(f, el('span', '', hi ? `${fmt(c.exp)} / ${fmt(hi)}` : '最高等級'));
       const call = keyed(btn('召集盟友入隊', 'main', act(() => { const n = G.guest ? 0 : G.summon(); if (n) { sfx('levelup'); Field.add({ k: 'rise', col: '#ffc83d', d: 1100 }); log('gain', `${n} 位盟友前來會合。`, true); save(); } else toast(G.guest ? '目前跟著其他視窗狩獵，由那邊的隊長召集。' : '沒有可以召集的盟友，或隊伍已滿。'); })), 'cs');
       const ul = el('ul', 'list mates'); for (const m of [...c.members].sort((a, b) => b.rank - a.rank || b.lv - a.lv)) { const li = el('li'), t = el('div'), a = el('div', 'acts'), id = m.cid || m.name; t.append(el('b', '', `${m.name}　Lv ${m.lv}`), el('p', '', `${RANKS[m.rank]}${m.cid ? `，玩家，貢獻 ${fmt(m.ct)}` : ''}${m.cid && net.fresh(m.cid) || !m.cid && G.folk.some(f => f.party && f.name === m.name) ? '，在線' : ''}`));
@@ -3020,7 +3031,7 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
         return section('外交', el('p', 'dim', `聯盟會一起出征：發動血盟戰爭或攻城時，每個聯盟派 ${WAR.aid} 人參戰，打王時也會來幫忙。其他血盟最多結盟 2 個，玩家血盟另外可以結盟 2 個，對方在線的玩家會收到召集、本人參戰。`), u); };
       /* 清單裡沒有玩家血盟時，說明原因 */
       const noRival = () => {
-        const all = [...net.peers.values()], other = all.filter(p => p.clan && p.clan.id !== c.id); if (!canOnline()) return '目前沒有可宣戰的玩家血盟。用 Google 登入並開啟線上模式，才看得到其他裝置的玩家。'; if (onlinePref() !== '1') return '目前沒有可宣戰的玩家血盟。你的線上模式是關閉的，請到「隊伍」分頁最下面開啟。';
+        const all = [...net.peers.values()], other = all.filter(p => p.clan && p.clan.id !== c.id); if (!canOnline()) return '目前沒有可宣戰的玩家血盟。用 Google 登入並開啟線上模式，才看得到其他裝置的玩家。'; if (onlinePref() !== '1') return '目前沒有可宣戰的玩家血盟。你的線上模式是關閉的，請到「隊伍」分頁的「線上玩家」開啟。';
         return !all.length ? '目前沒有其他玩家在線上，所以沒有玩家血盟可以宣戰。' : other.length ? `「${other[0].clan.name}」有盟員在線，但盟主不在，要等盟主上線才能宣戰。` : `線上有 ${all.length} 位玩家，但都是你的盟員或還沒有血盟，所以沒有玩家血盟可以宣戰。`;
       };
       const warBox = () => {
@@ -3031,7 +3042,8 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       };
       const siegeBox = () => { const why = G.siegeWhy(), own = c.castle > Date.now(), kids = [el('p', 'dim', own ? `曙光城由你的血盟佔領，還有 ${dur(c.castle - Date.now())}。全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。` : `10 分鐘內打破城門並打倒守城盟主，就能佔領 3 天。佔領後全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。${net.peers.size ? `目前有 ${net.peers.size} 位玩家在線上，發動時會一起召集。` : '發動時，線上的玩家會一起被召集。'}`)]; if (G.tax() >= 1000 || (G.tax() > 0 && !own)) kids.push(keyed(btn(`領取稅收 ${fmt(G.tax())} 金幣`, 'main', act(() => { const n = G.claimTax(); log('gain', `領取稅收 ${fmt(n)} 金幣。`, true); sfx('drop'); save(); })), 'tx')); if (!own) { const x = keyed(btn(`發動攻城，${fmt(SIEGE.cost)} 金幣`, 'red', act(() => { G.startSiege() || toast(G.siegeWhy()); })), 'sg'); x.disabled = !!why; kids.push(x); if (why) kids.push(el('p', 'dim', why + '。')); } return section('攻城：曙光城', ...kids); };
       const can = [...net.peers.values()].filter(p => !p.clan), inv = el('div', 'acts'); for (const p of can) inv.append(keyed(btn(`邀請${p.name}`, 'mini main', () => inviteClan(p.cid)), 'ci' + p.cid));
-      return [section('血盟', head, b, el('p', 'dim', `擊敗怪物 +1、首領 +5、BOSS +50 血盟經驗。${hi ? `下一級：${perk(lv + 1)}，名額 +2。` : ''}`)), daily, giving, section(`盟員 ${c.members.length} / ${clanCap(s)}`, el('p', 'dim', '點路人或隊友可以邀請入盟。階級越高，召集來的盟友越強：一般 +5%、守護騎士 +12%。'), call, inv, ul), dipl(), warBox(), siegeBox(), section('管理', keyed(btn('解散血盟', 'red', act(async () => { if (await ask(`解散「${c.name}」？`, '所有盟員、等級與捐獻都會消失，無法復原。', [[null, '取消', 'alt'], ['y', '解散', 'red']]) !== 'y' || game !== G) return; for (const m of c.members) if (m.cid) net.send({ t: 'ckick', to: m.cid, id: c.id }); s.clan = null; dirty = true; save(); })), 'cz'))];
+      const dissolve = keyed(btn('解散血盟', 'red', act(async () => { if (await ask(`解散「${c.name}」？`, '所有盟員、等級與捐獻都會消失，無法復原。', [[null, '取消', 'alt'], ['y', '解散', 'red']]) !== 'y' || game !== G) return; for (const m of c.members) if (m.cid) net.send({ t: 'ckick', to: m.cid, id: c.id }); s.clan = null; dirty = true; save(); })), 'cz');
+      return pages('clan', [['home', '血盟', [section('血盟', head, b, el('p', 'dim', `擊敗怪物 +1、首領 +5、BOSS +50 血盟經驗。${hi ? `下一級：${perk(lv + 1)}，名額 +2。` : ''}`)), section('盟友', call, inv), section('管理', dissolve)]], ['task', `任務 ${q.got.length}/${DAILY.length}`, [daily, giving]], ['men', `盟員 ${c.members.length}`, [section(`盟員 ${c.members.length} / ${clanCap(s)}`, el('p', 'dim', '點路人或隊友可以邀請入盟。階級越高，召集來的盟友越強：一般 +5%、守護騎士 +12%。'), ul)]], ['dipl', '外交', [dipl()]], ['war', '戰爭', [warBox(), siegeBox()]]]);
     },
     shop() {
       const s = game.s, ul = el('ul', 'list'), goods = SHOP_GOODS.filter(i => !ITEMS[i].classes || ITEMS[i].classes.includes(s.classId)), gear = [...[0, 1].map(t => FAMILY[game.cls.family].ids[t]), ...[0, 1].flatMap(t => [...Object.keys(GEAR).map(g => GEAR[g].ids[t]), `belt_t${t + 1}`, `amulet_t${t + 1}`]), 'ring_t2'], ul2 = el('ul', 'list');
@@ -3039,11 +3051,14 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       goods.forEach(i => ul.append(rowOf(i, ITEMS[i].type === 'potion'))); gear.forEach(i => ul2.append(rowOf(i)));
       const mats = Object.keys(s.stack).filter(i => ITEMS[i].type === 'mat'), mv = mats.reduce((t, i) => t + game.sellPrice({ itemId: i, en: 0 }) * s.stack[i], 0), bad = s.gear.filter(g => !g.en && !g.bl && game.worse(ITEMS[g.itemId])), bv = bad.reduce((t, g) => t + game.sellPrice(g), 0);
       const b1 = keyed(btn(mats.length ? `賣出所有素材，得 ${fmt(mv)} 金幣` : '沒有素材可賣', '', act(() => { mats.forEach(i => game.sellStack(i, 1e9)); sfx('drop'); save(); })), 'sm'), b2 = keyed(btn(bad.length ? `賣出 ${bad.length} 件用不到的裝備，得 ${fmt(bv)} 金幣` : '沒有用不到的裝備', '', act(() => { bad.forEach(g => game.sellGear(g.uid)); sel = null; sfx('drop'); save(); })), 'sb'); b1.disabled = !mats.length; b2.disabled = !bad.length; const st = el('div', 'stack'); st.append(b1, b2);
-      return [section(`賣東西，持有 ${fmt(s.gold)} 金幣`, ...(game.lordly ? [el('p', '', `曙光城由你的血盟佔領：買東西 ${10 - SIEGE.buy * 10} 折，賣價多 ${SIEGE.sell * 100}%。`)] : []), st, el('p', 'dim', '用不到的裝備：其他職業的武器，或不比身上好、沒強化過的裝備。')), section('藥水與卷軸', ul), section('裝備', ul2)];
+      const q = s.settings, auto = el('label', 'switch'), ac = keyed(el('input'), 'ah'), buys = game.speedBuys(); ac.type = 'checkbox'; ac.checked = q.buyHaste; ac.onchange = () => { q.buyHaste = ac.checked; if (ac.checked) q.useHaste = true; dirty = true; save(); }; auto.append(ac, '自動購買速度藥水');
+      const cost = buys.reduce((t, i) => t + game.buyPrice(i) * 3600000 / ITEMS[i].ms, 0), note = q.buyHaste && !q.useHaste ? '「戰鬥時自動喝各種速度藥水」是關閉的，請到「設定」開啟。' : q.buyHaste && s.gold < AUTO_KEEP + Math.min(...buys.map(i => game.buyPrice(i))) ? `金幣太少，暫停購買。身上會保留 ${fmt(AUTO_KEEP)} 金幣。` : `戰鬥中效果結束又沒有存貨時，自動買一瓶喝下：${buys.map(i => ITEMS[i].name).join('、')}。連續戰鬥每小時約 ${fmt(cost)} 金幣，身上會保留 ${fmt(AUTO_KEEP)} 金幣。`;
+      const purse = el('p', 'dim', `持有 ${fmt(s.gold)} 金幣`);
+      return pages('shop', [['potion', '藥水卷軸', [section('自動購買', auto, el('p', 'dim', note)), section('藥水與卷軸', purse, ul)]], ['gear', '裝備', [section('裝備', purse, ul2)]], ['sell', '賣出', [section(`賣東西，持有 ${fmt(s.gold)} 金幣`, ...(game.lordly ? [el('p', '', `曙光城由你的血盟佔領：買東西 ${10 - SIEGE.buy * 10} 折，賣價多 ${SIEGE.sell * 100}%。`)] : []), st, el('p', 'dim', '用不到的裝備：其他職業的武器，或不比身上好、沒強化過的裝備。'))]]]);
     },
     set() {
       const q = game.s.settings, box = el('div', 'set'), slide = (k, name, note) => { const l = el('label'), r = el('div', 'r'), o = el('output', '', q[k] + '%'), i = el('input'); i.type = 'range'; i.min = k === 'size' ? 60 : 0; i.max = k === 'size' ? 120 : k === 'view' ? 100 : 90; i.step = 5; i.value = q[k]; i.oninput = () => { q[k] = +i.value; o.textContent = i.value + '%'; if (k === 'view' || k === 'size') applyView(); }; r.append(el('span', '', name), o); l.append(r, i); if (note) l.append(el('div', 'dim', note)); return l; }, sw = (k, name) => { const l = el('label', 'switch'), c = el('input'); c.type = 'checkbox'; c.checked = q[k]; c.onchange = () => { q[k] = c.checked; }; l.append(c, name); return l; };
-      box.append(sw('usePot', '自動喝藥水'), slide('hpPot', '生命低於時喝藥'), slide('mpPot', '魔力低於時喝藥'), sw('useHaste', '戰鬥時自動喝各種速度藥水'), sw('kite', '瀕死時繞圈打帶跑'), slide('restBelow', '生命低於時坐下休息', '附近沒有敵人時才會休息。'), sw('autoWear', '撿到更好的裝備自動穿上'), sw('autoSell', '自動賣出用不到的裝備'), sw('autoParty', '自動接受路人的組隊邀請'), sw('help', '自動用治療與增益魔法幫助隊友'));
+      box.append(sw('usePot', '自動喝藥水'), slide('hpPot', '生命低於時喝藥'), slide('mpPot', '魔力低於時喝藥'), sw('useHaste', '戰鬥時自動喝各種速度藥水'), sw('buyHaste', '速度藥水喝完自動購買'), sw('kite', '瀕死時繞圈打帶跑'), slide('restBelow', '生命低於時坐下休息', '附近沒有敵人時才會休息。'), sw('autoWear', '撿到更好的裝備自動穿上'), sw('autoSell', '自動賣出用不到的裝備'), sw('autoParty', '自動接受路人的組隊邀請'), sw('help', '自動用治療與增益魔法幫助隊友'));
       const vw = el('div', 'set'); vw.append(slide('view', '鏡頭遠近', '數字越小看得越遠，也可以用滑鼠滾輪調整。'), slide('size', '人物大小'));
       const au = el('div'); audioRows(au); const st = el('div', 'stack'), p = btn(game.paused ? '繼續遊戲' : '暫停遊戲', 'alt', () => { game.paused = !game.paused; p.textContent = game.paused ? '繼續遊戲' : '暫停遊戲'; }), sv = el('p', 'dim', savedText()); sv.id = 'saved';
       st.append(p, btn('立即存檔', 'alt', () => { save(); cloudTick(true); }), btn('匯出存檔', 'alt', () => { save(); exportSave(game.s); }), btn('看攻略', 'alt', () => window.open('https://jinhui0926.github.io/mistmoon/guide/', '_blank', 'noopener')), btn('回到角色選擇', '', leave), sv);
