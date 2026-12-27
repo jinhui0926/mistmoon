@@ -37,6 +37,42 @@ service cloud.firestore {
       allow delete: if request.auth != null && id.split('~')[0] == request.auth.uid;
     }
 
+    // 全服共用的曙光城：登入的玩家可以看；城主可以更新自己的，其他人只能在保護時間過後或佔領到期後接手
+    match /castle/{id} {
+      function ok(d) {
+        return d.keys().hasOnly(['id', 'name', 'emblem', 'who', 'by', 'lv', 'form', 'until', 'got', 'pals', 'roster', 'rev', 'at'])
+          && d.who is string && d.who.size() <= 80 && d.who.split('~')[0] == request.auth.uid
+          && d.id is string && d.id.size() <= 40 && d.name is string && d.name.size() <= 8
+          && d.by is string && d.by.size() <= 12 && d.form is string && d.form.size() <= 8
+          && d.emblem is int && d.emblem >= 0 && d.emblem <= 20 && d.lv is int && d.lv >= 1 && d.lv <= 100
+          && d.pals is string && d.pals.size() <= 800 && d.roster is string && d.roster.size() <= 3000
+          && d.until is number && d.until <= request.time.toMillis() + 259800000
+          && d.rev is int && d.at == request.time;
+      }
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && id == 'dawn' && ok(request.resource.data)
+        && request.resource.data.rev == 1 && request.resource.data.got == request.time;
+      allow update: if request.auth != null && id == 'dawn' && ok(request.resource.data)
+        && request.resource.data.rev == resource.data.rev + 1
+        && ((request.resource.data.who == resource.data.who && request.resource.data.got == resource.data.got)
+          || (request.resource.data.got == request.time
+            && (resource.data.until < request.time.toMillis() || request.time > resource.data.got + duration.value(30, 'm'))));
+    }
+
+    // 血盟聯賽本週積分：登入的玩家可以看，只能寫自己血盟的紀錄
+    match /league/{wk}/r/{id} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && id.split('~')[0] == request.auth.uid
+        && request.resource.data.keys().hasOnly(['id', 'name', 'emblem', 'by', 'lv', 'pts', 'at'])
+        && request.resource.data.id is string && request.resource.data.id.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 8
+        && request.resource.data.by is string && request.resource.data.by.size() <= 12
+        && request.resource.data.emblem is int && request.resource.data.emblem >= 0 && request.resource.data.emblem <= 20
+        && request.resource.data.lv is int && request.resource.data.lv >= 1 && request.resource.data.lv <= 100
+        && request.resource.data.pts is int && request.resource.data.pts >= 0 && request.resource.data.pts <= 2000
+        && request.resource.data.at == request.time;
+    }
+
     // 連線信箱：任何登入的玩家可以投遞，只有收件人能讀取和刪除
     match /signals/{id}/in/{msg} {
       allow read, delete: if request.auth != null && id.split('~')[0] == request.auth.uid;

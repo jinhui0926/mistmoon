@@ -167,6 +167,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
 .seg::before{content:'';position:absolute;left:0;right:0;top:-18px;height:16px;background:var(--paper)}
 
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff8e6;color:var(--ink);padding:8px 10px}.opt span{font-size:13px;font-weight:500;line-height:1.35}.opt.on b,.opt.on span{color:var(--ink)}.opt.on{background:#ffe08a;box-shadow:inset 0 0 0 2.5px var(--ink)}.mates li.me{background:#fff0c2}
+.skacts{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 </style>
 </head>
 <body>
@@ -176,7 +177,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
   <h1 class="logo">霧月遠征</h1>
   <div class="menubar card"><div id="account"></div><details class="sound"><summary>聲音設定</summary><div class="card" data-audio></div></details></div>
   <ol id="slotGrid" aria-label="角色欄位"></ol>
-  <p class="fine"><button type="button" class="ver" id="verBtn">版本 9.3（2026-12-27 19:10 更新）</button><br><a href="https://jinhui0926.github.io/mistmoon/guide/" target="_blank" rel="noopener">攻略網站</a>　個人研究與娛樂用的非營利原創作品。圖像由 Gemini 生成，音樂與音效為即時合成。</p>
+  <p class="fine"><button type="button" class="ver" id="verBtn">版本 9.4（2026-12-27 20:00 更新）</button><br><a href="https://jinhui0926.github.io/mistmoon/guide/" target="_blank" rel="noopener">攻略網站</a>　個人研究與娛樂用的非營利原創作品。圖像由 Gemini 生成，音樂與音效為即時合成。</p>
 </main>
 
 <main id="create" hidden>
@@ -226,7 +227,7 @@ textarea,dialog input[type=file]{width:100%;background:var(--cream);border:2.5px
 
 <!-- 1. 遊戲資料：新增職業、技能、物品、怪物、地圖只需要改這一段 -->
 <script id="data">
-const GAME_VERSION = '9.3', GAME_BUILT = '2026-12-27 19:10';
+const GAME_VERSION = '9.4', GAME_BUILT = '2026-12-27 20:00';
 const CONFIG = {
   saveKey: 'mistmoon.save', saveVersion: 1, autosaveMs: 10000,
   tickMs: 50, maxCatchUpMs: 10 * 60 * 1000,      // 分頁在背景被瀏覽器降速時，最多補算 10 分鐘
@@ -692,6 +693,22 @@ const LEAGUE = { war: 3, siege: 4, hold: 2, prize: [[100000, '盟誓套裝一件
 /* 你越強，敵方血盟越會結盟：強度總和達到門檻，就多一個血盟來支援 */
 const COALITION = [8, 20, 36];
 Object.assign(TITLES, { champ: ['聯賽冠軍', '血盟聯賽拿下週冠軍', s => s.cnt.champ >= 1, { dmgMul: 1.04, hpMul: 1.04 }], warden: ['曙光守護者', '守城成功 5 次', s => s.cnt.hold >= 5, { taken: 0.96 }] });
+
+/* ==================== 9.4：魔法升級、傭兵、共用曙光城 ==================== */
+const SKUP = { max: 10, every: 5, hit: 0.06, cd: 0.02, heal: 0.05, ms: 0.06, bcd: 0.03, fx: 0.08, reset: 20000 };
+/* 每 5 級 1 點；轉生後從頭升級，之前得到的點數都會保留 */
+const skTotal = s => s.re * Math.floor(CONFIG.maxLevel / SKUP.every) + Math.floor(s.lv / SKUP.every), skLeft = s => skTotal(s) - Object.values(s.sk).reduce((a, b) => a + b, 0), skLv = (s, id) => 1 + (s.sk[id] || 0);
+const SK_ADD = { hp: 1, mp: 1, ac: 1, dmg: 1, crit: 1, luck: 1, regen: 1, hit: 1, eva: 1, mpr: 1, critDmg: 1, leech: 1, thorns: 1, last: 1, rage: 1, heal: 1, bossDmg: 1, petDmg: 1, rollCd: 1, see: 1 };
+const skUp = (k, n) => {
+  if (!n) return k; const o = { ...k };
+  if (k.fx) { o.fx = Object.fromEntries(Object.entries(k.fx).map(([x, v]) => [x, x in SK_ADD ? v * (1 + SKUP.fx * n) : 1 + (v - 1) * (1 + SKUP.fx * n)])); return o; }
+  if (k.kind === 'hit' || k.kind === 'aoe') { o.mul = k.mul * (1 + SKUP.hit * n); if (k.dot) o.dot = k.dot * (1 + SKUP.hit * n); o.cd = Math.round(k.cd * (1 - SKUP.cd * n)); }
+  else if (k.kind === 'heal') { o.mul = k.mul * (1 + SKUP.heal * n); o.cd = Math.round(k.cd * (1 - SKUP.cd * n)); }
+  else { if (k.ms) o.ms = Math.round(k.ms * (1 + SKUP.ms * n)); o.cd = Math.round(k.cd * (1 - SKUP.bcd * n)); }
+  return o;
+};
+const MERC = { n: 6, star: [['傭兵', 1, 1], ['精銳傭兵', 1.18, 3], ['王牌傭兵', 1.4, 8]], refresh: 10000, first: ['鐵', '赤', '風', '影', '霜', '雷', '石', '夜', '晨', '蒼', '烈', '銀'], last: ['牙', '刃', '羽', '狼', '歌', '盾', '砂', '楓', '燕', '鈴'] };
+const CITY = { safe: 1800000, guards: [8, 22] };
 </script>
 <!-- 2. 核心邏輯：即時戰場與角色成長，不碰畫面，只透過 emit 通知介面 -->
 <script id="core">
@@ -715,7 +732,7 @@ function newSave(name, classId, gender, stats) {
     stats: { ...(stats || c.base) }, pts: stats ? 0 : CONFIG.createPoints,
     nextUid: 2, equip: { weapon: { uid: 1, itemId: FAMILY[c.family].ids[0], en: 0 } },
     gear: [], stack: { potion_red: 10 }, party: [], visited: ['moonport', 'moonfall_isle'], buffs: {}, morph: null, skills: {}, mapId: 'moonfall_isle',
-    settings: { restBelow: 35, auto: true, hpPot: 50, mpPot: 20, usePot: true, useHaste: false, buyHaste: false, autoDef: true, kite: true, autoSell: false, autoParty: false, autoWear: true, help: true, follow: true, view: 30, size: 85 }, clan: null, clanRef: null, renamed: false, pets: [], daily: { d: '', gold: 0, n: {}, got: [] },
+    settings: { restBelow: 35, auto: true, hpPot: 50, mpPot: 20, usePot: true, useHaste: false, buyHaste: false, autoDef: true, kite: true, autoSell: false, autoParty: false, autoWear: true, help: true, follow: true, view: 30, size: 85 }, clan: null, clanRef: null, sk: {}, merc: { d: '', n: 0, got: [] }, renamed: false, pets: [], daily: { d: '', gold: 0, n: {}, got: [] },
     worldAt: 0, re: 0, tal: {}, codex: {}, title: '', titles: [], cnt: { champ: 0, hold: 0, dodge: 0, brk: 0, world: 0, hard: 0, night: 0 }, tower: { wk: 0, best: 0, last: 0, top: 0, back: '' }, diff: {}, clear: {}, kills: 0, deaths: 0, playMs: 0, lastSaveTime: Date.now()
   };
 }
@@ -725,13 +742,13 @@ function cleanBank(b) { const ok = b && typeof b === 'object' ? b : {}; return {
 /* 兩份倉庫合併：取聯集，去掉任一邊已領出的 */
 function mergeBank(a, b) { const gone = [...new Set([...a.gone, ...b.gone])].slice(-600), dead = new Set(gone), m = new Map(); for (const q of [...a.items, ...b.items]) if (!dead.has(q.gid)) m.set(q.gid, q); return { items: [...m.values()], gone }; }
 const bankGold = b => b.items.reduce((t, q) => t + (q.gold || 0), 0), bankUsed = b => b.items.filter(q => q.itemId && !q.n).length + new Set(b.items.filter(q => q.n).map(q => q.itemId)).size;
-const cleanLeague = l => { const o = l && typeof l === 'object' ? l : {}, n = v => clamp(Math.floor(+v) || 0, 0, 9999); return { wk: n(o.wk), pts: n(o.pts), x: Object.fromEntries(HOUSES.map(h => [h.id, n((o.x || {})[h.id])])), last: o.last && typeof o.last === 'object' ? { rank: clamp(n(o.last.rank), 1, 6), pts: n(o.last.pts) } : null }; };
+const cleanLeague = l => { const o = l && typeof l === 'object' ? l : {}, n = v => clamp(Math.floor(+v) || 0, 0, 9999); return { wk: n(o.wk), pts: n(o.pts), won: n(o.won), x: Object.fromEntries(HOUSES.map(h => [h.id, n((o.x || {})[h.id])])), due: o.due && typeof o.due === 'object' && n(o.due.wk) ? { wk: n(o.due.wk), pts: n(o.due.pts) } : null, last: o.last && typeof o.last === 'object' ? { rank: clamp(n(o.last.rank), 1, 99), pts: n(o.last.pts) } : null }; };
 const cleanPals = l => (Array.isArray(l) ? l : []).filter(p => p && p.id).slice(0, 2).map(p => ({ id: String(p.id).slice(0, 40), name: String(p.name).slice(0, 8), emblem: clamp(Math.floor(+p.emblem) || 0, 0, EMBLEMS.length - 1) }));   // 結盟的玩家血盟
 const cleanRel = r => Object.fromEntries(HOUSES.map(h => [h.id, r && Object.hasOwn(REL, r[h.id]) ? r[h.id] : 'neutral']));
 function cleanClan(c) {
   if (!c || typeof c !== 'object' || !c.id || !Array.isArray(c.members)) return null;
   return { id: String(c.id).slice(0, 40), name: String(c.name).slice(0, 8), emblem: clamp(Math.floor(+c.emblem) || 0, 0, EMBLEMS.length - 1), exp: Math.max(0, +c.exp || 0), day: c.day && typeof c.day === 'object' ? { d: String(c.day.d), n: +c.day.n || 0 } : { d: '', n: 0 }, rel: cleanRel(c.rel), foe: Object.fromEntries(HOUSES.map(h => [h.id, clamp(Math.floor(+(c.foe || {})[h.id]) || 0, 0, FOE.max)])), form: Object.hasOwn(FORMS, c.form) ? c.form : 'even', plan: Object.hasOwn(PLANS, c.plan) ? c.plan : 'even', kit: (Array.isArray(c.kit) ? c.kit : []).filter(k => Object.hasOwn(KIT, k)), raidAt: +c.raidAt || 0, lg: cleanLeague(c.lg), pals: cleanPals(c.pals), wars: Object.fromEntries(Object.entries(c.wars && typeof c.wars === 'object' ? c.wars : {}).filter(([, t]) => Date.now() - t < WAR.rest).slice(-60)), won: Math.max(0, +c.won || 0), lost: Math.max(0, +c.lost || 0), castle: +c.castle || 0, taxAt: +c.taxAt || 0, siegeAt: +c.siegeAt || 0,
-    members: c.members.filter(m => m && Object.hasOwn(CLASSES, m.cls)).slice(0, CLAN.max).map(m => ({ cid: m.cid ? String(m.cid).slice(0, 40) : '', name: String(m.name).slice(0, 12), cls: m.cls, gender: m.gender === 'female' ? 'female' : 'male', lv: clamp(Math.floor(+m.lv) || 1, 1, CONFIG.maxLevel), rank: clamp(Math.floor(+m.rank) || 0, 0, 2), ct: Math.max(0, +m.ct || 0) })) };
+    members: c.members.filter(m => m && Object.hasOwn(CLASSES, m.cls)).slice(0, CLAN.max).map(m => ({ cid: m.cid ? String(m.cid).slice(0, 40) : '', name: String(m.name).slice(0, 12), cls: m.cls, gender: m.gender === 'female' ? 'female' : 'male', lv: clamp(Math.floor(+m.lv) || 1, 1, CONFIG.maxLevel), rank: clamp(Math.floor(+m.rank) || 0, 0, 2), star: clamp(Math.floor(+m.star) || 0, 0, 2), ct: Math.max(0, +m.ct || 0) })) };
 }
 const today = () => new Date().toLocaleDateString('sv');
 function parseSave(text) { try { return validateSave(JSON.parse(text)); } catch { return null; } }
@@ -763,7 +780,7 @@ function validateSave(s) {
   out.clan = s.classId === 'prince' ? cleanClan(s.clan) : null; out.clanRef = !out.clan && s.clanRef && s.clanRef.id ? { id: String(s.clanRef.id).slice(0, 40), name: String(s.clanRef.name).slice(0, 8), emblem: clamp(Math.floor(+s.clanRef.emblem) || 0, 0, EMBLEMS.length - 1), lv: clamp(Math.floor(+s.clanRef.lv) || 1, 1, 5), rank: clamp(Math.floor(+s.clanRef.rank) || 0, 0, 2), rel: cleanRel(s.clanRef.rel), pals: cleanPals(s.clanRef.pals), castle: +s.clanRef.castle || 0, given: Math.max(0, +s.clanRef.given || 0), pend: Math.max(0, +s.clanRef.pend || 0) } : null;
   { const q = out.daily, n = q.n && typeof q.n === 'object' ? q.n : {}; out.daily = { d: String(q.d || ''), gold: Math.max(0, +q.gold || 0), n: Object.fromEntries(DAILY.map(([k]) => [k, Math.max(0, Math.floor(+n[k]) || 0)])), got: (Array.isArray(q.got) ? q.got : []).filter(i => DAILY[i]) }; }
   out.renamed = !!s.renamed; out.pets = out.pets.filter(p => p && Object.hasOwn(MONSTERS, p.kind) && !MONSTERS[p.kind].boss).slice(0, PET_BAG).map(p => ({ kind: p.kind, name: String(p.name).slice(0, 12), lv: clamp(Math.floor(+p.lv) || 1, 1, CONFIG.maxLevel), exp: Math.max(0, +p.exp || 0), out: !!p.out, evo: clamp(Math.floor(+p.evo) || 0, 0, 2) }));
-  { const N = (v, a, b) => clamp(Math.floor(+v) || 0, a, b); out.re = N(out.re, 0, RE.max); out.tal = Object.fromEntries(Object.entries(out.tal).filter(([k]) => Object.hasOwn(TALENTS, k)).map(([k, v]) => [k, N(v, 0, talMax(k))])); if (talLeft(out) < 0) out.tal = {};
+  { const N = (v, a, b) => clamp(Math.floor(+v) || 0, a, b); out.re = N(out.re, 0, RE.max); out.tal = Object.fromEntries(Object.entries(out.tal).filter(([k]) => Object.hasOwn(TALENTS, k)).map(([k, v]) => [k, N(v, 0, talMax(k))])); if (talLeft(out) < 0) out.tal = {}; out.sk = Object.fromEntries(Object.entries(out.sk && typeof out.sk === 'object' ? out.sk : {}).filter(([k]) => Object.hasOwn(SKILLS, k) && k in out.skills).map(([k, v]) => [k, N(v, 0, SKUP.max - 1)])); if (skLeft(out) < 0) out.sk = {}; const mc = out.merc && typeof out.merc === 'object' ? out.merc : {}; out.merc = { d: String(mc.d || '').slice(0, 10), n: N(mc.n, 0, 999), got: (Array.isArray(mc.got) ? mc.got : []).filter(i => Number.isInteger(i) && i >= 0 && i < MERC.n) };
     out.codex = Object.fromEntries(Object.entries(out.codex).filter(([k]) => CODEX.includes(k)).map(([k, v]) => [k, N(v, 0, 1e9)])); out.cnt = Object.fromEntries(Object.keys(base.cnt).map(k => [k, N(out.cnt[k], 0, 1e9)])); out.titles = out.titles.filter(t => Object.hasOwn(TITLES, t)); if (!out.titles.includes(out.title)) out.title = '';
     out.tower = { wk: N(out.tower.wk, 0, 1e6), best: N(out.tower.best, 0, 999), last: N(out.tower.last, 0, 999), top: N(out.tower.top, 0, 999), back: String(out.tower.back || '') }; for (const k of ['diff', 'clear']) out[k] = Object.fromEntries(Object.entries(out[k]).filter(([d]) => DUNGEONS.some(x => x.id === d)).map(([d, v]) => [d, N(v, 0, 2)])); }
   if (out.mapId === 'tower') out.mapId = Object.hasOwn(MAPS, out.tower.back) && !MAPS[out.tower.back].siege && !MAPS[out.tower.back].tower ? out.tower.back : 'moonport';
@@ -785,7 +802,7 @@ function derive(s) {
   }
   const on = setOn(s.equip), sets = [], add = { hp: 0, mp: 0, ac: 0, dmg: 0, crit: 0, luck: 0, regen: 0, hit: 0, eva: 0, mpr: 0, critDmg: 0, leech: 0, thorns: 0, last: 0, rage: 0, heal: 0, bossDmg: 0, petDmg: 0, rollCd: 0, see: 0 }, mul = { dmg: 1, haste: 1, taken: 1, exp: 1 }; let proc = null;
   for (const k in on) { const q = SETS[k], n = on[k], b = n >= 3 ? q.b3 : n === 2 ? q.b2 : null; if (!b) continue; sets.push([k, n]); for (const x in b) x in add ? add[x] += b[x] : mul[x === 'dmgMul' ? 'dmg' : x] *= b[x]; if (n >= 3 && q.proc) proc = q.proc; }
-  for (const id in s.skills) { const f = SKILLS[id].fx; if (f) for (const x in f) x in add ? add[x] += f[x] : mul[x === 'dmgMul' ? 'dmg' : x] = (mul[x === 'dmgMul' ? 'dmg' : x] || 1) * f[x]; }
+  for (const id in s.skills) { const f = SKILLS[id].fx && skUp(SKILLS[id], (s.sk || {})[id]).fx; if (f) for (const x in f) x in add ? add[x] += f[x] : mul[x === 'dmgMul' ? 'dmg' : x] = (mul[x === 'dmgMul' ? 'dmg' : x] || 1) * f[x]; }
   const plus = f => { for (const x in f) if (x in add) add[x] += f[x]; else { const k = x === 'dmgMul' ? 'dmg' : x; mul[k] = (mul[k] || 1) * f[x]; } };
   for (const id in s.tal || {}) if (s.tal[id]) plus(TALENTS[id][3](s.tal[id])); if (s.title) plus(TITLES[s.title][3]); const st = s.codex ? starsAll(s) : 0; if (st) plus({ dmgMul: 1 + st * CODEX_STAR, hpMul: 1 + st * CODEX_STAR }); if (s.re) plus({ exp: 1 + s.re * RE.exp });
   hp += add.hp; mp += add.mp; ac -= add.ac; extra += add.dmg;
@@ -996,7 +1013,7 @@ class Game {
   /* 隊友受傷時，用自己的治療魔法幫忙 */
   helpCast() {
     const s = this.s, m = this.mates().filter(f => f.hp > 0 && dist(f, this.hero) < 520).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (!m || m.hp / m.maxHp > CONFIG.helpAt || s.hp / this.d.maxHp < m.hp / m.maxHp) return false;
-    for (const id in s.skills) { const k = SKILLS[id]; if (k.kind !== 'heal' || !s.skills[id] || this.cd[id] || s.mp < this.cost(k)) continue; s.mp -= this.cost(k); this.cd[id] = k.cd; this.swing(0.9); this.emit('skill', { k, x: m.x, y: m.y }); for (const f of k.all ? this.mates() : [m]) this.aid(f, { heal: k.mul * (1 + this.d.passive.heal), name: k.name }); if (k.all) s.hp = Math.min(this.d.maxHp, s.hp + this.d.maxHp * k.mul * this.calm); return true; } return false;
+    for (const id in s.skills) { const k = this.sk(id); if (k.kind !== 'heal' || !s.skills[id] || this.cd[id] || s.mp < this.cost(k)) continue; s.mp -= this.cost(k); this.cd[id] = k.cd; this.swing(0.9); this.emit('skill', { k, x: m.x, y: m.y }); for (const f of k.all ? this.mates() : [m]) this.aid(f, { heal: k.mul * (1 + this.d.passive.heal), name: k.name }); if (k.all) s.hp = Math.min(this.d.maxHp, s.hp + this.d.maxHp * k.mul * this.calm); return true; } return false;
   }
   /* 對隊友補血或加增益；隊友可能是自己、路人，或其他視窗的玩家 */
   aid(m, o) {
@@ -1031,7 +1048,7 @@ class Game {
     const s = this.s, H = this.hero;
     const stop = this.target && this.target.cast && this.target.cast.k === 'ult';   // BOSS 蓄力時優先用暈眩技能打斷
     for (const id of force ? [force] : Object.keys(s.skills).reverse().sort((a, b) => stop ? !!SKILLS[b].stun - !!SKILLS[a].stun : 0)) {
-      const k = SKILLS[id]; if (k.fx || (!force && !s.skills[id])) continue;
+      const k = this.sk(id); if (k.fx || (!force && !s.skills[id])) continue;
       if (this.cd[id] || s.mp < this.cost(k)) continue;
       const t = this.target, r = k.r || 0, aim = this.cls.attack === 'melee' ? H : t;
       if (k.kind === 'heal' && !force && s.hp > this.d.maxHp * 0.55) continue;
@@ -1322,6 +1339,10 @@ class Game {
     if (slot === 'weapon') s.equip.weapon = { uid: s.nextUid++, itemId: FAMILY[this.cls.family].ids[0], en: 0 }; else if (slot) delete s.equip[slot]; else s.gear = s.gear.filter(x => x !== g);
     this.afterGear(); if (!mute) this.emit('enchant', { ok: false, it, from }); return false;
   }
+  /* 魔法等級：回傳套用等級後的數值 */
+  sk(id) { return skUp(SKILLS[id], this.s.sk[id] || 0); }
+  upSkill(id) { const s = this.s; if (!(id in s.skills) || skLeft(s) < 1 || skLv(s, id) >= SKUP.max) return false; s.sk[id] = (s.sk[id] || 0) + 1; if (SKILLS[id].fx) this.recalc(); return true; }
+  resetSkills() { const s = this.s; if (s.gold < SKUP.reset || !Object.keys(s.sk).length) return false; s.gold -= SKUP.reset; s.sk = {}; this.recalc(); s.hp = Math.min(s.hp, this.d.maxHp); return true; }
   learn(id) { const s = this.s, k = SKILLS[id]; if (k.cls !== s.classId || id in s.skills || s.lv < k.lv || s.gold < k.gold) return false; s.gold -= k.gold; s.skills[id] = true; if (k.fx) this.recalc(); return true; }
   addStat(k) { const s = this.s; if (s.pts < 1 || s.stats[k] >= CONFIG.statCap) return false; s.pts--; s.stats[k]++; this.recalc(); return true; }
   /* ---------- 寵物與召喚物 ---------- */
@@ -1399,7 +1420,7 @@ class Game {
   makeFolk(o, party) {
     const c = CLASSES[o.cls], lv = o.lv, f = { ...o, id: this.uid++, party: !!party, x: 0, y: 0, px: 0, py: 0, dir: 1, atkT: 500, down: 0, target: null, moving: false, healT: 6000, wanderT: 0, fx: {}, cds: {}, mp: 1e9, maxMp: 1 }; return this.tune(f, lv);
   }
-  tune(f, lv) { const c = CLASSES[f.cls], w = FAMILY[c.family].dmg[gearTier(lv)], r = f.maxHp ? f.hp / f.maxHp : 1; f.lv = lv; f.maxHp = Math.round((c.hp + (c.hpUp[0] + c.hpUp[1]) / 2 * (lv - 1)) * 1.15); f.maxMp = Math.round(c.mp + (c.mpUp[0] + c.mpUp[1]) / 2 * (lv - 1)); f.mp = Math.min(f.mp, f.maxMp); const m = this.s.clan && this.s.clan.members.find(m => !m.cid && m.name === f.name), pw = m ? RANK_POW[m.rank] * this.clanDmg() : 1; if (m) m.lv = lv; f.hp = Math.round(f.maxHp * r); f.dmg = [w[0] + lv / 4, w[1] + lv / 4 + 3].map(v => Math.max(1, v * CONFIG.folkPow * pw)); return f; }
+  tune(f, lv) { const c = CLASSES[f.cls], w = FAMILY[c.family].dmg[gearTier(lv)], r = f.maxHp ? f.hp / f.maxHp : 1; f.lv = lv; f.maxHp = Math.round((c.hp + (c.hpUp[0] + c.hpUp[1]) / 2 * (lv - 1)) * 1.15); f.maxMp = Math.round(c.mp + (c.mpUp[0] + c.mpUp[1]) / 2 * (lv - 1)); f.mp = Math.min(f.mp, f.maxMp); const m = this.s.clan && this.s.clan.members.find(m => !m.cid && m.name === f.name), sp = m ? MERC.star[m.star || 0][1] : 1, pw = m ? RANK_POW[m.rank] * this.clanDmg() * sp : 1; f.maxHp = Math.round(f.maxHp * sp); if (m) m.lv = lv; f.hp = Math.round(f.maxHp * r); f.dmg = [w[0] + lv / 4, w[1] + lv / 4 + 3].map(v => Math.max(1, v * CONFIG.folkPow * pw)); return f; }
   newFolk(plain) {
     const lv = clamp(this.s.lv + randInt(-2, 2), 1, CONFIG.maxLevel), used = [...this.folk.map(f => f.name), ...(this.s.clan ? this.s.clan.members.map(m => m.name) : [])], f = this.makeFolk({ name: pick(FOLK_NAMES.filter(n => !used.includes(n))), cls: pick(CLASS_IDS), gender: pick(['male', 'female']), lv });
     const [x0, y0, x1, y1] = CONFIG.world.area; Object.assign(f, this.bound({ x: pick([x0, x1]), y: randInt(y0 + 60, y1 - 60) })); f.px = f.x; f.py = f.y; f.stay = randInt(70000, 150000); this.folk.push(f); if (!plain) this.tag(f); return f;
@@ -1442,7 +1463,7 @@ class Game {
   /* ---------- 部署與陣型 ---------- */
   get fmDmg() { return this.siege && this.siege.fm && this.siege.fm.dmg || 1; }
   get field() { const g = this.siege; return g ? { mode: g.mode, flags: g.flags, score: g.score, wall: g.wall, wave: g.waveNo, waves: g.waves, t: g.t } : this.guest ? this.fieldNet : null; }
-  foeForm(id) { return ['rush', 'wall', 'guard'][hash32(`${today()}:${id}`) % 3]; }
+  foeForm(id) { const q = this.holder(); if (q && q.id === id) return Object.hasOwn(FORMS, q.form) ? q.form : 'even'; return ['rush', 'wall', 'guard'][hash32(`${today()}:${id}`) % 3]; }
   kitFor(mode) { return this.s.clan.kit.filter(k => !KIT[k][3] || KIT[k][3] === mode); }
   deploy(mode, foe) {
     const s = this.s, c = s.clan, g = this.siege, mine = c.form || 'even', his = this.foeForm(foe.id), a = { ...FORMS[mine][2] }; let edge = 0; g.kit = []; for (const k of this.kitFor(mode)) if (s.gold >= KIT[k][1]) { s.gold -= KIT[k][1]; g.kit.push(k); }
@@ -1488,7 +1509,7 @@ class Game {
   }
   holdEnd(win, away) {
     const g = this.siege, s = this.s, c = s.clan, house = g ? g.house : away; let gold = 0; if (!away) { this.siege = null; this.outT = -6000; this.mobs = []; if (this.state === 'dead') this.warOver(); }
-    if (c) { this.foeStep(house.id, win); if (win) { c.castle = Math.min(Date.now() + SIEGE.hold, c.castle + HOLD.extend); if (!away) { gold = Math.round((HOLD.gold + s.lv * 600) * (1 + (g.houses.length - 1) * 0.25)); s.gold += gold; s.cnt.hold++; this.clanExp(300); } this.leaguePts(LEAGUE.hold); } else { this.lastTax = this.tax(); s.gold += this.lastTax; c.castle = 0; c.siegeAt = 0; c.raidAt = 0; this.leaguePts(0, house.id); } }
+    if (c) { this.foeStep(house.id, win); if (win) { c.castle = Math.min(Date.now() + SIEGE.hold, c.castle + HOLD.extend); if (!away) { gold = Math.round((HOLD.gold + s.lv * 600) * (1 + (g.houses.length - 1) * 0.25)); s.gold += gold; s.cnt.hold++; this.clanExp(300); } this.leaguePts(LEAGUE.hold); this.emit('city', { op: 'keep' }); } else { this.loseCity(); c.siegeAt = 0; this.leaguePts(0, house.id); this.emit('city', { op: 'lose' }); } }
     const prize = win && !away && Math.random() < 0.5 ? this.award(pick(['scroll_weapon', 'scroll_armor', 'scroll_weapon_b', 'scroll_armor_b'])) : null; if (!away && this.net) this.net.victory(this, 'hold', win); this.emit('hold', { end: true, win, gold, prize, away: !!away, house });
   }
   /* 敵人攻打城門：約四成專門撞門，其他的先打附近的人 */
@@ -1509,9 +1530,15 @@ class Game {
   }
   /* ---------- 血盟聯賽 ---------- */
   leaguePts(n, foe) { const c = this.s.clan; if (!c) return; this.leagueTick(); c.lg.pts += n; if (foe && HOUSES.some(h => h.id === foe)) c.lg.x[foe] = (c.lg.x[foe] || 0) + LEAGUE.war; }
-  leagueTable(end) { const c = this.s.clan, wk = c.lg.wk, frac = end ? 1 : clamp(((Date.now() + 288e5) / 864e5 + 3) / 7 - wk, 0, 1), avg = this.menace() / 5; return [{ id: c.id, name: c.name, emblem: c.emblem, pts: c.lg.pts, me: true }, ...HOUSES.map(h => ({ ...h, pts: Math.floor(frac * (12 + hash32(`lg${wk}${h.id}`) % 16 + Math.min(24, avg * 1.6))) + (c.lg.x[h.id] || 0) }))].sort((a, b) => b.pts - a.pts || (a.me ? -1 : 1)); }
-  leagueTick() {
-    const s = this.s, c = s.clan, w = weekNo(); if (!c) return; c.lg ||= cleanLeague(); if (c.lg.wk === w) return; const old = c.lg; if (old.wk && old.pts > 0) { const rank = this.leagueTable(true).findIndex(q => q.me) + 1; c.lg = { ...cleanLeague(), wk: w, last: { rank, pts: old.pts } }; if (rank <= 3) { const gold = LEAGUE.prize[rank - 1][0]; s.gold += gold; if (rank === 1) s.cnt.champ++; const prize = this.award(rank === 1 ? pick(piecesOf('oath')) : pick(rank === 2 ? ['scroll_weapon_b', 'scroll_armor_b'] : ['scroll_weapon', 'scroll_armor'])); this.emit('league', { rank, gold, prize }); } else this.emit('league', { rank }); } else c.lg = { ...cleanLeague(), wk: w, last: old.last || null };
+  /* board：雲端上其他玩家的血盟；有 board 時，電腦血盟的積分對每個人都一樣 */
+  leagueTable(end, board, due) {
+    const c = this.s.clan, q = due || c.lg, wk = q.wk, frac = end ? 1 : clamp(((Date.now() + 288e5) / 864e5 + 3) / 7 - wk, 0, 1), avg = this.menace() / 5;
+    return [{ id: c.id, name: c.name, emblem: c.emblem, pts: q.pts, me: true }, ...(board || []).filter(p => p.id !== c.id), ...HOUSES.map(h => ({ ...h, npc: true, pts: Math.floor(frac * (12 + hash32(`lg${wk}${h.id}`) % 16 + (board ? 0 : Math.min(24, avg * 1.6)))) + (board ? 0 : (c.lg.x[h.id] || 0)) }))].sort((a, b) => b.pts - a.pts || (a.me ? -1 : 1));
+  }
+  leagueTick() { const c = this.s.clan, w = weekNo(); if (!c) return; c.lg ||= cleanLeague(); if (c.lg.wk === w) return; const old = c.lg; c.lg = { ...cleanLeague(), wk: w, last: old.last || null, due: old.wk && old.pts > 0 ? { wk: old.wk, pts: old.pts } : old.due || null }; if (c.lg.due && !this.leagueNet) this.leaguePay(this.leagueTable(true, null, c.lg.due).findIndex(q => q.me) + 1); }
+  leaguePay(rank) {
+    const s = this.s, c = s.clan, due = c && c.lg.due; if (!due) return; c.lg.due = null; c.lg.last = { rank: Math.min(99, rank), pts: due.pts }; if (rank > 3) return this.emit('league', { rank }); const gold = LEAGUE.prize[rank - 1][0]; s.gold += gold; if (rank === 1) s.cnt.champ++;
+    this.emit('league', { rank, gold, prize: this.award(rank === 1 ? pick(piecesOf('oath')) : pick(rank === 2 ? ['scroll_weapon_b', 'scroll_armor_b'] : ['scroll_weapon', 'scroll_armor'])) });
   }
   /* 傭兵的援軍 */
   moreFoes() { const g = this.siege; if (!g || !g.more) return; if (this.mobs.filter(b => b.def.war).length > g.total / 2) return; const n = g.more; g.more = 0; for (let i = 0; i < n; i++) this.arm(this.raider(g.house, 1330, 280 + i * 97 % 400, { cls: pick(TACTIC[g.house.id][2]) }, WAR.hp), g.house); this.emit('foemore', { house: g.house, n }); }
@@ -1525,7 +1552,7 @@ class Game {
   }
   /* 雙方真人對戰：在線的盟員本人上場，離線的由能力相同的分身代打。這個視窗負責計算分身 */
   startDuel(foe) {
-    const s = this.s, c = s.clan, home = this.map.siege || this.map.town ? 'windmill_plain' : s.mapId; s.gold -= WAR.cost; c.wars[foe.id] = Date.now(); this.route = null; const online = this.net.muster(c.name, 'war', foe.duel);
+    const s = this.s, c = s.clan, home = this.map.siege || this.map.town ? 'windmill_plain' : s.mapId; s.gold -= foe.city ? SIEGE.cost : WAR.cost; if (foe.city) c.siegeAt = Date.now(); else c.wars[foe.id] = Date.now(); this.route = null; const online = this.net.muster(c.name, 'war', foe.duel);
     this.arrive('war', null); this.backTo = home; this.bench = this.folk.filter(f => f.party && !f.remote); this.folk = this.folk.filter(f => f.remote); this.siege = { mode: 'war', duel: true, t: WAR.ms, house: foe, late: [] };
     for (const m of this.doubles()) online.includes(m.cid) ? this.siege.late.push({ m, us: true }) : this.double(m, true); for (const m of this.helpers()) this.double(m, true); for (const m of foe.duel.list) this.double(m, false); for (const m of foe.duel.on) this.siege.late.push({ m, us: false });
     const [us, them] = this.warLeft(); this.siege.total = them; this.emit('war', { on: true, foe, us: us + this.siege.late.filter(q => q.us).length, them: them + foe.duel.on.length, called: online.length }); return true;
@@ -1536,7 +1563,7 @@ class Game {
     return [...HOUSES.filter(h => c.rel[h.id] === 'ally'), ...(c.pals || []).filter(p => !on.includes(p.id))].flatMap(h => Array.from({ length: WAR.aid }, (_, i) => ({ cid: '', name: h.name.slice(0, 3) + '援軍' + (i + 1), cls: pick(CLASS_IDS), gender: pick(['male', 'female']), lv: this.s.lv, clan: { id: h.id, name: h.name, emblem: h.emblem } })));
   }
   /* 盟員名單；路人盟員的等級跟著盟主 */
-  doubles() { return this.s.clan.members.map(m => ({ cid: m.cid, name: m.name, cls: m.cls, gender: m.gender, lv: m.cid ? m.lv : Math.max(m.lv, this.s.lv - 3) })); }
+  doubles() { return this.s.clan.members.map(m => ({ cid: m.cid, name: m.name, cls: m.cls, gender: m.gender, lv: m.cid ? m.lv : clamp(Math.max(m.lv, this.s.lv - 3) + (m.star || 0) * 2, 1, CONFIG.maxLevel) })); }
   double(m, us) {
     const n = this.dn = (this.dn || 0) + 1, clan = us ? this.s.clan : this.siege.house, x = us ? 260 + n % 3 * 60 : 1340 - n % 3 * 60, b = this.raider(clan, x, 280 + n * 67 % 400, m, WAR.hp), d = b.def; Object.assign(d, { war: true, name: m.name, minDmg: Math.round(d.minDmg * WAR.dmg), maxDmg: Math.round(d.maxDmg * WAR.dmg) }); if (!us) return;
     this.mobs = this.mobs.filter(q => q !== b); const f = this.enrol(this.makeFolk(m), clan, x, b.y), k = 0.66 / 0.82 * CLASSES[m.cls].speed * 1.1 / d.speed; f.def = d; f.maxHp = f.hp = d.hp; f.dmg = [d.minDmg * k, d.maxDmg * k];
@@ -1552,22 +1579,33 @@ class Game {
   warTick(dt) {
     const g = this.siege; g.t -= dt; for (const b of this.mobs) if (b.def.war) b.life = 1e9; if (g.duel && WAR.ms - g.t < WAR.wait) return; this.moreFoes(); this.joinFoes(); if (g.flags && !this.flagWar(dt)) return; if (g.late) { const here = this.net.room(this); for (const q of g.late) if (!here.includes(q.m.cid)) this.double(q.m, q.us); g.late = null; }   // 沒趕到的人改由分身上場
     const [us, them] = this.warLeft(); if (!g.flags && (them || (g.reinf || []).length) && us > 0 && g.t > 0) return;
-    this.siege = null; this.outT = -6000; this.mobs = []; const c = this.s.clan, win = g.flags ? g.score[0] > g.score[1] : g.duel ? us > them : !them; if (g.duel) this.warOver(); this.foeStep(g.house.id, win, WAR.ms - g.t < 120000); if (c) { c[win ? 'won' : 'lost']++; this.clanExp(win ? WAR.exp : WAR.lose); this.leaguePts(win ? LEAGUE.war : 0, win ? null : g.house.id); } this.warFoe = g.house.id; if (this.net) this.net.victory(this, 'war', win); const prize = win ? this.warPrize((g.power || 0) + (g.joined || 0) * 1.5) : null; this.emit('war', { win, foe: g.house, prize });
+    this.siege = null; this.outT = -6000; this.mobs = []; const c = this.s.clan, win = g.flags ? g.score[0] > g.score[1] : g.duel ? us > them : !them; if (g.duel) this.warOver(); this.foeStep(g.house.id, win, WAR.ms - g.t < 120000); if (c) { c[win ? 'won' : 'lost']++; this.clanExp(win ? WAR.exp : WAR.lose); if (!g.house.city) this.leaguePts(win ? LEAGUE.war : 0, win ? null : g.house.id); else if (win) this.takeCity(); } this.warCity = !!g.house.city; this.warFoe = g.house.id; if (this.net) this.net.victory(this, 'war', win); const prize = win ? this.warPrize((g.power || 0) + (g.joined || 0) * 1.5) : null; this.emit('war', { win, foe: g.house, prize });
   }
   /* 每位參戰者各自抽獎：必得金幣，另外有機會得到盟誓裝備、祝福卷軸或強化卷軸 */
   warPrize(p = 0) {
     const s = this.s, gold = Math.round((3000 + s.lv * 400) * (0.7 + Math.random() * 1.1) * (1 + p * FOE.gold)), q = Math.random(), id = q < WAR.gear ? pick(piecesOf('oath')) : q < WAR.gear + 0.12 ? pick(['scroll_weapon_b', 'scroll_armor_b']) : pick(['scroll_weapon', 'scroll_armor']), _ = s.gold += gold; return { gold, ...this.award(id) };
   }
+  /* ---------- 全服共用的曙光城 ---------- */
+  holder() { const q = this.city; return q && q.until > Date.now() ? q : null; }
+  keeper() { const c = this.s.clan, l = HOUSES.filter(h => !c || c.rel[h.id] !== 'ally'); return l.find(h => c && c.rel[h.id] === 'war') || l[hash32('city' + today()) % l.length] || HOUSES[0]; }
+  /* 收到最新的城主：和自己記錄不同時，以全服記錄為準 */
+  setCity(q) {
+    this.city = q; this.shared = true; const c = this.s.clan, now = Date.now(), live = this.holder(); if (!c) return;
+    if (live && live.id === c.id) { if (c.castle !== live.until) { if (!c.castle) { c.taxAt = now; c.raidAt = 0; } c.castle = live.until; } return; }
+    if (!(c.castle > now)) return; if (!live) return this.emit('city', { op: 'take' });
+    this.loseCity(live && live.got); this.emit('citylost', live);
+  }
+  loseCity(at) { const s = this.s, c = s.clan; if (at) c.castle = Math.min(c.castle, at); this.lastTax = this.tax(); s.gold += this.lastTax; c.castle = 0; c.raidAt = 0; }
   /* ---------- 攻城 ---------- */
-  siegeWhy() { const s = this.s, c = s.clan; return !c ? '只有盟主能發動攻城' : clanLv(c.exp) < SIEGE.clanLv ? `血盟 ${SIEGE.clanLv} 級才能攻城` : s.lv < SIEGE.reqLv ? `盟主 ${SIEGE.reqLv} 級才能攻城` : c.castle > Date.now() ? '城堡已經是你們的了' : Date.now() - c.siegeAt < SIEGE.rest ? `${Math.ceil((SIEGE.rest - Date.now() + c.siegeAt) / 60000)} 分鐘後才能再次攻城` : this.guest ? '請在隊長的視窗發動' : s.gold < SIEGE.cost ? `需要 ${SIEGE.cost.toLocaleString()} 金幣` : ''; }
-  startSiege() {
-    if (this.siegeWhy() || this.state === 'dead') return false; const s = this.s, c = s.clan, foes = HOUSES.filter(h => c.rel[h.id] !== 'ally'), h = foes.find(h => c.rel[h.id] === 'war') || pick(foes); s.gold -= SIEGE.cost; c.siegeAt = Date.now(); this.route = null; this.arrive('castle', this.s.mapId === 'castle' ? null : this.s.mapId); this.siege = { mode: 'siege', t: SIEGE.ms, phase: 'gate', house: h, coal: this.coalition(h.id) }; this.deploy('siege', h); const called = this.net ? this.net.muster(c.name, 'siege').length : 0; this.summon(); if (called) this.emit('muster', called);
+  siegeWhy() { const s = this.s, c = s.clan; return !c ? '只有盟主能發動攻城' : clanLv(c.exp) < SIEGE.clanLv ? `血盟 ${SIEGE.clanLv} 級才能攻城` : s.lv < SIEGE.reqLv ? `盟主 ${SIEGE.reqLv} 級才能攻城` : c.castle > Date.now() ? '城堡已經是你們的了' : this.holder() && this.relOf(this.holder().id) === 'ally' ? `曙光城由聯盟「${this.holder().name}」佔領，只能幫忙防守` : this.holder() && Date.now() - this.holder().got < CITY.safe ? `城主剛換人，${Math.ceil((CITY.safe - Date.now() + this.holder().got) / 60000)} 分鐘後才能攻打` : Date.now() - c.siegeAt < SIEGE.rest ? `${Math.ceil((SIEGE.rest - Date.now() + c.siegeAt) / 60000)} 分鐘後才能再次攻城` : this.guest ? '請在隊長的視窗發動' : s.gold < SIEGE.cost ? `需要 ${SIEGE.cost.toLocaleString()} 金幣` : ''; }
+  startSiege(duel) {
+    if (this.siegeWhy() || this.state === 'dead') return false; const s = this.s, c = s.clan, city = this.holder(), h = city ? { id: city.id, name: city.name, emblem: city.emblem, by: city.by, lv: city.lv, roster: city.roster, form: city.form, city: true } : this.keeper(); if (duel) return this.startDuel({ ...duel, city: true }); s.gold -= SIEGE.cost; c.siegeAt = Date.now(); this.route = null; this.arrive('castle', this.s.mapId === 'castle' ? null : this.s.mapId); this.siege = { mode: 'siege', t: SIEGE.ms, phase: 'gate', house: h, coal: city ? city.pals : this.coalition(h.id) }; this.deploy('siege', h); const called = this.net ? this.net.muster(c.name, 'siege').length : 0; this.summon(); if (called) this.emit('muster', called);
     const gate = { id: 'gate', name: '城門', lv: s.lv, hp: Math.round((900 + s.lv * 160) * (2 + this.foeLv(h.id) * 0.15 + this.folk.length * 0.1) * (this.siege.kit.includes('ram') ? 0.65 : 1)), exp: s.lv * 40, ac: 5, minDmg: 0, maxDmg: 0, move: 0, aggr: 0, atk: 'melee', range: 0, h: 240, gate: true, speed: 1e9, gold: [s.lv * 40, s.lv * 80] }; this.mobs.push({ id: this.uid++, def: gate, elite: false, x: 800, y: 366, px: 800, py: 366, hp: gate.hp, maxHp: gate.hp, dir: 1, atkT: 1e9, wanderT: 1e9, angry: false, slow: 0, stun: 0, dot: null, born: 0 });
-    this.siege.size = clamp(6 + Math.round((this.folk.filter(f => !f.down).length + called) * 0.4), 6, 16); this.guards(this.siege.size, 440); this.siege.arrowT = 7000; for (const m of this.helpers()) Object.assign(this.ally(m.clan, 500 + randInt(0, 600), 720), { name: m.name }); this.emit('siege', { on: true, house: h, allies: Object.values(c.rel).filter(r => r === 'ally').length + (c.pals || []).length }); return true;
+    this.siege.size = city ? clamp(h.roster.length, ...CITY.guards) : clamp(6 + Math.round((this.folk.filter(f => !f.down).length + called) * 0.4), 6, 16); this.guards(this.siege.size, 440); this.siege.arrowT = 7000; for (const m of this.helpers()) Object.assign(this.ally(m.clan, 500 + randInt(0, 600), 720), { name: m.name }); this.emit('siege', { on: true, house: h, allies: Object.values(c.rel).filter(r => r === 'ally').length + (c.pals || []).length }); return true;
   }
   ally(h, x, y) { const f = this.newFolk(true); f.clan = h; f.stay = 1e9; f.asked = true; f.x = f.px = x; f.y = f.py = y; return f; }
   /* 守城兵：人數看我方規模 */
-  guards(n, y, x0 = 400, h = this.siege.house) { const T = TACTIC[h.id]; for (let i = 0; i < n; i++) this.arm(this.raider(h, x0 + i * 800 / n, y + i % 2 * 50, { cls: T ? T[2][i % T[2].length] : undefined, lv: clamp(this.s.lv + randInt(0, 3), 1, CONFIG.maxLevel) }, WAR.hp * 0.42), h); for (const b of this.mobs) if (b.def.smart && !b.armed) { b.armed = true; b.angry = true; b.def.minDmg = Math.round(b.def.minDmg * WAR.dmg); b.def.maxDmg = Math.round(b.def.maxDmg * WAR.dmg); } }
+  guards(n, y, x0 = 400, h = this.siege.house) { const T = TACTIC[h.id], R = h.roster && h.roster.length ? h.roster : null, g = this.siege, cl = h.lv || this.siege.house.lv || this.s.lv; if (R) g.ri = g.ri || 0; for (let i = 0; i < n; i++) { const m = R && R[g.ri++ % R.length]; this.arm(this.raider(h, x0 + i * 800 / n, y + i % 2 * 50, m ? { ...m } : { cls: T ? T[2][i % T[2].length] : undefined, lv: clamp(cl + randInt(0, 3), 1, CONFIG.maxLevel) }, WAR.hp * 0.42), h); } for (const b of this.mobs) if (b.def.smart && !b.armed) { b.armed = true; b.angry = true; b.def.minDmg = Math.round(b.def.minDmg * WAR.dmg); b.def.maxDmg = Math.round(b.def.maxDmg * WAR.dmg); } }
   /* 攻城中的守方行動：城門受損時增援，箭塔不定時落箭 */
   siegeFight(dt) {
     const g = this.siege, gate = this.mobs.find(b => b.def.gate), p = this.foeLv(g.house.id); if (this.guest) return;
@@ -1575,9 +1613,10 @@ class Game {
     if ((g.arrowT -= dt) <= 0) { g.arrowT = Math.max(5000, 9000 - p * 200); const src = this.mobs.find(b => b.def.smart), list = [this.hero, ...this.folk.filter(f => !f.down)].filter(o => this.alive(o)).sort(() => Math.random() - 0.5).slice(0, 4 + Math.floor(p / 4)); if (src && list.length) this.blast(src, list.map(o => ({ x: o.x, y: o.y, r: 80, t: 1500 })), Math.round(src.def.maxDmg * 1.3), true); }
   }
   siegeStep(b) {
-    const g = this.siege; if (!g) return; if (b.def.gate) { g.phase = 'lord'; const more = this.net ? this.net.near(this).length : 0; this.guards(Math.ceil(g.size * 0.8) + more, 400); const l = this.raider(g.house, 800, 370, { name: g.house.name + '盟主', cls: 'knight', gender: 'male', lv: clamp(this.s.lv + 3, 1, CONFIG.maxLevel) }, (6 + more * 1.2) * WAR.hp); this.arm(l, g.house); l.armed = l.angry = true; l.def.minDmg = Math.round(l.def.minDmg * WAR.dmg * 1.3); l.def.maxDmg = Math.round(l.def.maxDmg * WAR.dmg * 1.3); Object.assign(l.def, { lord: true, name: g.house.name + '盟主', id: 'lord', h: 165, atk: 'melee', range: 85 }); this.emit('siege', { phase: 'lord' }); return; }
-    const c = this.s.clan; this.foeStep(g.house.id, true, SIEGE.ms - g.t < 240000); this.siege = null; this.outT = -8000; this.mobs = []; if (c) { c.castle = Date.now() + SIEGE.hold; c.taxAt = Date.now(); c.raidAt = Date.now() + randInt(...HOLD.first); this.clanExp(500); this.leaguePts(LEAGUE.siege); } if (this.net) this.net.victory(this); this.emit('siege', { win: true });
+    const g = this.siege; if (!g) return; if (b.def.gate) { g.phase = 'lord'; const more = this.net ? this.net.near(this).length : 0; this.guards(Math.ceil(g.size * 0.8) + more, 400); const l = this.raider(g.house, 800, 370, { name: g.house.name + '盟主', cls: 'knight', gender: 'male', lv: clamp((g.house.lv || this.s.lv) + 3, 1, CONFIG.maxLevel) }, (6 + more * 1.2) * WAR.hp); this.arm(l, g.house); l.armed = l.angry = true; l.def.minDmg = Math.round(l.def.minDmg * WAR.dmg * 1.3); l.def.maxDmg = Math.round(l.def.maxDmg * WAR.dmg * 1.3); Object.assign(l.def, { lord: true, name: g.house.by ? `城主${g.house.by}` : g.house.name + '盟主', id: 'lord', h: 165, atk: 'melee', range: 85 }); this.emit('siege', { phase: 'lord' }); return; }
+    const c = this.s.clan; this.foeStep(g.house.id, true, SIEGE.ms - g.t < 240000); this.siege = null; this.outT = -8000; this.mobs = []; this.takeCity(); if (this.net) this.net.victory(this); this.emit('siege', { win: true });
   }
+  takeCity() { const c = this.s.clan; if (!c) return; c.castle = Date.now() + SIEGE.hold; c.taxAt = Date.now(); c.raidAt = Date.now() + randInt(...HOLD.first); c.siegeAt = Date.now(); this.clanExp(500); this.leaguePts(LEAGUE.siege); this.emit('city', { op: 'take' }); }
   tax() { const c = this.s.clan; return !c || !c.castle ? 0 : Math.floor(Math.max(0, Math.min(Date.now(), c.castle) - c.taxAt) / 86400000 * SIEGE.tax); }
   claimTax() { const n = this.tax(); if (n > 0) { this.s.gold += n; this.s.clan.taxAt = Date.now(); if (this.s.clan.castle < Date.now()) this.s.clan.castle = 0; } return n; }
   worldTick(dt) {
@@ -1611,6 +1650,17 @@ class Game {
   donate(n) { const s = this.s, c = s.clan; if (!c && !s.clanRef) return 0; n = Math.min(n, s.gold, CLAN.dayGold - this.donated()); n -= n % CLAN.donate; if (n <= 0) return 0; s.gold -= n; if (c) c.day = { d: today(), n: this.donated() + n }; else this.today().gold += n; this.clanExp(n / CLAN.donate * CLAN.donateExp); return n; }
   /* 邀路人入盟：隊友一定答應，陌生人看魅力 */
   recruit(f) { const s = this.s, c = s.clan; if (!c || f.remote || c.members.length >= clanCap(s) || c.members.some(m => !m.cid && m.name === f.name)) return null; if (!f.party && (f.noClan || Math.random() > 0.35 + s.stats.cha * 0.02)) { f.noClan = true; return false; } c.members.push({ cid: '', name: f.name, cls: f.cls, gender: f.gender, lv: f.lv, rank: 0, ct: 0 }); return true; }
+  /* ---------- 傭兵：每天換一批，雇用後就是盟員 ---------- */
+  mercs() {
+    const s = this.s, q = s.merc; if (q.d !== today()) s.merc = { d: today(), n: 0, got: [] }; const m = s.merc, used = new Set(s.clan ? s.clan.members.map(x => x.name) : []);
+    return Array.from({ length: MERC.n }, (_, i) => { const h = hash32(`merc${s.cid}${m.d}${m.n}${i}`), r = h % 100, star = r < 10 ? 2 : r < 42 ? 1 : 0; let name = MERC.first[(h >>> 7) % MERC.first.length] + MERC.last[(h >>> 12) % MERC.last.length]; while (used.has(name) && !m.got.includes(i)) name += '二'; used.add(name); return { i, name, star, cls: CLASS_IDS[(h >>> 17) % CLASS_IDS.length], gender: h >>> 21 & 1 ? 'female' : 'male', lv: s.lv, price: (5000 + s.lv * 600) * MERC.star[star][2], got: m.got.includes(i) }; });
+  }
+  mercRefresh() { const s = this.s; this.mercs(); if (s.gold < MERC.refresh) return false; s.gold -= MERC.refresh; s.merc.n++; s.merc.got = []; return true; }
+  hire(i, out) {
+    const s = this.s, c = s.clan, m = this.mercs()[i]; if (!c || !m || m.got || s.gold < m.price) return false; if (out) { if (!c.members.includes(out)) return false; } else if (c.members.length >= clanCap(s)) return false;
+    s.gold -= m.price; s.merc.got.push(i); if (out) this.dismiss(out); c.members.push({ cid: '', name: m.name, cls: m.cls, gender: m.gender, lv: m.lv, rank: 0, star: m.star, ct: 0 }); return true;
+  }
+  dismiss(m) { const c = this.s.clan; c.members = c.members.filter(q => q !== m); if (!m.cid) this.folk = this.folk.filter(f => f.remote || !(f.party && f.name === m.name && f.vow)); if (m.cid && this.net) this.net.send({ t: 'ckick', to: m.cid, id: c.id }); }
   rankMax() { return 2 + clanLv(this.s.clan.exp); }
   setRank(m, r) { const c = this.s.clan; if (r < 0 || r > 2 || (r === 2 && c.members.filter(x => x.rank === 2).length >= this.rankMax())) return false; m.rank = r; for (const f of this.folk) if (!f.remote && !m.cid && f.name === m.name) this.tune(f, f.lv); return true; }
   /* 召集盟友入隊 */
@@ -2386,7 +2436,7 @@ class Net {
       const p = this.peers.get(from); if (m.duel && (!far || this.duelFrom === from && Date.now() - this.duelAt < 60000)) return this.enlist(from); const mate = this.pt && this.pt.members.includes(from);
       if (mate ? g.s.settings.follow || !far : !far && !this.pt) return this.enlist(from); const by = from + m.kind; if (this.calledBy === by && Date.now() - this.calledAt < 60000) return; this.calledBy = by; this.calledAt = Date.now(); return this.on('siegeAsk', { map: Object.hasOwn(MAPS, m.map) ? MAPS[m.map].name : '', from, name: p ? p.name : '玩家', kind: ['war', 'world', 'hold'].includes(m.kind) ? m.kind : 'siege', vs: !!m.vs, clan: String(m.clan || '').slice(0, 8), inParty: !!this.pt && !mate });
     }
-    if (m.t === 'won') { if (g.map.siege && !(this.wonAt && this.wonAt[m.kind] > Date.now() - 15000)) { this.wonAt = { ...this.wonAt, [m.kind]: Date.now() }; if (m.kind === 'war') { const c = g.s.clan; if (m.duel) { g.warOver(); if (c && c.id === m.id) { c[m.win ? 'won' : 'lost']++; g.clanExp(m.win ? WAR.exp : WAR.lose); } } g.task && this.on('warend', { win: !!m.win, prize: m.win ? g.warPrize() : null }); } else if (m.kind === 'hold') { if (m.win) { g.s.gold += SIEGE.share; g.s.cnt.hold++; } g.warOver(); this.on('note', m.win ? `守城成功！你分到 ${SIEGE.share.toLocaleString()} 金幣。` : '城門被攻破，守城失敗。'); } else { g.s.gold += SIEGE.share; this.on('won'); } } return; }
+    if (m.t === 'won') { if (g.map.siege && !(this.wonAt && this.wonAt[m.kind] > Date.now() - 15000)) { this.wonAt = { ...this.wonAt, [m.kind]: Date.now() }; if (m.kind === 'war') { const c = g.s.clan; if (m.duel) { g.warOver(); if (c && c.id === m.id) { c[m.win ? 'won' : 'lost']++; g.clanExp(m.win ? WAR.exp : WAR.lose); if (m.win) { g.leaguePts(m.city ? LEAGUE.hold : LEAGUE.war); if (m.city) g.s.cnt.hold++; } } } g.task && this.on('warend', { win: !!m.win, prize: m.win ? g.warPrize() : null }); } else if (m.kind === 'hold') { if (m.win) { g.s.gold += SIEGE.share; g.s.cnt.hold++; } g.warOver(); this.on('note', m.win ? `守城成功！你分到 ${SIEGE.share.toLocaleString()} 金幣。` : '城門被攻破，守城失敗。'); } else { g.s.gold += SIEGE.share; this.on('won'); } } return; }
     if (m.t === 'pal') {   // 玩家血盟之間結盟
       const c = g.s.clan, p = this.peers.get(from), [o] = cleanPals([m.clan]); if (!c || !p || !o || !p.clan || p.clan.id !== o.id) return; const no = why => this.send({ t: 'palok', to: from, why }); if (c.pals.length >= 2) return no('對方的玩家聯盟已滿 2 個。');
       const yes = () => { c.pals = cleanPals([...c.pals.filter(x => x.id !== o.id), o]); this.send({ t: 'palok', to: from, clan: { id: c.id, name: c.name, emblem: c.emblem } }); this.on('clan', `與「${o.name}」結盟了。`); }; return far ? this.on('palAsk', { name: p.name, clan: o.name, yes, no: () => no(`「${c.name}」沒有答應結盟。`) }) : yes();
@@ -2395,8 +2445,8 @@ class Net {
     if (m.t === 'unpal') { const c = g.s.clan, p = this.peers.get(from), o = c && p && p.clan && c.pals.find(x => x.id === p.clan.id && p.clan.rank === 3); if (o) { c.pals = c.pals.filter(x => x !== o); this.on('clan', `「${o.name}」解除了聯盟。`); } return; }
     if (m.t === 'duel') {   // 對方盟主宣戰，要求雙方本人對打
       const c = g.s.clan, p = this.peers.get(from); if (!c || !p || !m.clan) return; const no = why => this.send({ t: 'duelok', to: from, why }); if (g.siege || g.map.siege || g.state === 'dead') return no('對方正在忙');
-      const yes = () => { const mine = c.pals.map(x => x.id).filter(i => !(Array.isArray(m.pals) && m.pals.includes(i))), on = [...g.doubles().filter(x => x.cid && this.fresh(x.cid, 5000)), ...[...this.peers].filter(([q, x]) => q !== from && x.clan && mine.includes(x.clan.id) && this.fresh(q, 5000)).map(([cid, x]) => ({ cid, name: x.name, cls: x.cls, gender: x.gender, lv: x.lv }))], me = { cid: this.me, name: g.s.name, cls: g.s.classId, gender: g.s.gender, lv: g.s.lv }; this.duelFrom = from; this.duelAt = Date.now(); c.wars[String(m.clan.id)] = Date.now(); this.send({ t: 'duelok', to: from, clan: { id: c.id, name: c.name, emblem: c.emblem }, on: [me, ...on], list: [...g.doubles().filter(x => !on.some(o => o.cid === x.cid && x.cid)), ...g.helpers().map(x => ({ ...x, clan: undefined }))] }); };
-      return far ? this.on('duelAsk', { name: p.name, clan: String(m.clan.name).slice(0, 8), yes, no: () => no('對方沒有應戰') }) : yes();
+      const yes = () => { const mine = c.pals.map(x => x.id).filter(i => !(Array.isArray(m.pals) && m.pals.includes(i))), on = [...g.doubles().filter(x => x.cid && this.fresh(x.cid, 5000)), ...[...this.peers].filter(([q, x]) => q !== from && x.clan && mine.includes(x.clan.id) && this.fresh(q, 5000)).map(([cid, x]) => ({ cid, name: x.name, cls: x.cls, gender: x.gender, lv: x.lv }))], me = { cid: this.me, name: g.s.name, cls: g.s.classId, gender: g.s.gender, lv: g.s.lv }; this.duelFrom = from; this.duelAt = Date.now(); if (!m.city) c.wars[String(m.clan.id)] = Date.now(); this.send({ t: 'duelok', to: from, clan: { id: c.id, name: c.name, emblem: c.emblem }, on: [me, ...on], list: [...g.doubles().filter(x => !on.some(o => o.cid === x.cid && x.cid)), ...g.helpers().map(x => ({ ...x, clan: undefined }))] }); };
+      return far ? this.on('duelAsk', { city: !!m.city, name: p.name, clan: String(m.clan.name).slice(0, 8), yes, no: () => no('對方沒有應戰') }) : yes();
     }
     if (m.t === 'duelok') {
       const q = this.calling; if (!q || q.cid !== from) return; this.calling = null; if (m.why || !m.clan || !Array.isArray(m.on) || !Array.isArray(m.list)) return q.ok({ why: String(m.why || '對方沒有回應').slice(0, 30) });
@@ -2442,16 +2492,17 @@ class Net {
   /* 攻城召集：發動者成為隊長，並通知所有線上玩家 */
   muster(clan, kind, duel) {
     const b = duel ? duel.on.map(x => x.cid) : [], my = duel && this.get().s.clan.id; this.duel = duel ? { a: this.me, b } : null;
-    const list = [...this.peers.entries()].filter(([c, p]) => this.fresh(c, 5000) && !(kind === 'war' && p.map === 'war') && (!duel || b.includes(c) || (p.clan && (p.clan.id === my || this.get().s.clan.pals.some(x => x.id === p.clan.id))) || this.others().includes(c))).map(([c]) => c); if (this.pt && !this.leading) { this.pt.members = [this.me, ...this.others()]; this.send({ t: 'lead', id: this.pt.id, members: this.pt.members }); }
+    const ci = this.get().clanInfo(), mine = ci && ci.id, pals = ci ? (ci.pals || []).map(x => x.id) : [];
+    const list = [...this.peers.entries()].filter(([c, p]) => this.fresh(c, 5000) && !(kind === 'war' && p.map === 'war') && (!duel || b.includes(c) || (p.clan && (p.clan.id === my || this.get().s.clan.pals.some(x => x.id === p.clan.id))) || this.others().includes(c))).filter(([c, p]) => duel || kind === 'world' || !p.clan || p.clan.id === mine || pals.includes(p.clan.id) || (this.others().includes(c) && !(this.get().holder() && p.clan.id === this.get().holder().id))).map(([c]) => c); if (this.pt && !this.leading) { this.pt.members = [this.me, ...this.others()]; this.send({ t: 'lead', id: this.pt.id, members: this.pt.members }); }
     this.temp = new Set(kind === 'war' ? list.filter(c => !(this.pt && this.pt.members.includes(c))) : []); for (const c of list) { this.asked.add(c); this.send({ t: 'siege', to: c, clan, kind, duel: duel ? 1 : undefined, vs: b.includes(c) ? 1 : undefined, map: this.get().s.mapId }); } if (duel && this.pt) this.roster(); return list;
   }
   /* 通知在場玩家結果；盟戰結束後，臨時加入的玩家離開隊伍 */
   victory(g, kind = 'siege', win = true) {
-    const duel = this.dueling && this.duel, foe = g.warFoe; for (const c of this.room(g)) this.send({ t: 'won', to: c, kind, win: this.foe(c) ? !win : win, duel: duel ? 1 : undefined, id: duel && this.foe(c) ? foe : undefined }); if (duel) { this.duel = null; if (this.pt) this.roster(); }
+    const duel = this.dueling && this.duel, foe = g.warFoe; for (const c of this.room(g)) this.send({ t: 'won', to: c, kind, win: this.foe(c) ? !win : win, duel: duel ? 1 : undefined, city: duel && g.warCity ? 1 : undefined, id: duel && this.foe(c) ? foe : undefined }); if (duel) { this.duel = null; if (this.pt) this.roster(); }
     if (kind === 'war' && this.temp && this.temp.size) { const out = this.temp; setTimeout(() => { this.temp = null; if (this.pt && this.leading) { this.pt.members = this.pt.members.filter(c => !out.has(c)); this.roster(true); if (this.pt.members.length < 2) this.pt = null; this.on('party', ''); } }, 5000); } }
   askPal(cid) { const c = this.get().s.clan; this.asked.add('pal' + cid); this.send({ t: 'pal', to: cid, clan: { id: c.id, name: c.name, emblem: c.emblem } }); }
   /* 向另一位盟主下戰帖，等他本人應戰 */
-  challenge(cid) { return new Promise(ok => { const q = this.calling = { cid, ok }, c = this.get().s.clan; this.send({ t: 'duel', to: cid, pals: c.pals.map(p => p.id), clan: { id: c.id, name: c.name, emblem: c.emblem } }); setTimeout(() => { if (this.calling === q) this.calling = null; ok({ why: '對方沒有回應' }); }, 25000); }); }
+  challenge(cid, city) { return new Promise(ok => { const q = this.calling = { cid, ok }, c = this.get().s.clan; this.send({ t: 'duel', to: cid, city: city ? 1 : undefined, pals: c.pals.map(p => p.id), clan: { id: c.id, name: c.name, emblem: c.emblem } }); setTimeout(() => { if (this.calling === q) this.calling = null; ok({ why: '對方沒有回應' }); }, 25000); }); }
   /* 向另一位盟主要盟員名單 */
   scout(cid) { return new Promise(ok => { this.scouting = { cid, ok }; this.send({ t: 'scout', to: cid }); setTimeout(() => ok(null), 3000); }); }
   /* 接受召集：不在同一隊就先入隊，再直接前往城堡 */
@@ -2919,6 +2970,8 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       const t = o.on ? `守城戰開始！${o.houses.map(h => h.name).join('、')}攻打曙光城，守住城門！` : o.wave ? `第 ${o.wave}／${o.waves} 波：「${o.house.name}」${o.n} 人${o.last ? '，敵方盟主親自上陣' : ''}！` : o.away ? (o.win ? `「${o.house.name}」攻打曙光城，守軍成功擊退，佔領時間延長 12 小時。` : `「${o.house.name}」攻破曙光城，城堡被奪走了。稅收已收回 ${fmt(game.lastTax || 0)} 金幣。`) : o.win ? `守城成功！得到 ${fmt(o.gold)} 金幣${o.prize ? `和${o.prize.bl ? '祝福的' : ''}${ITEMS[o.prize.id].name}` : ''}，佔領時間延長 12 小時。` : '城門被攻破，曙光城失守了。可以馬上再次攻城奪回。';
       log(o.win === false ? 'bad' : 'lvup', t, true); toast(t); if (live) sfx(o.win === false ? 'die' : o.end ? 'levelup' : 'cast'); dirty = true; save();
     },
+    city(o) { cityPush(o.op); },
+    citylost(q) { log('bad', `曙光城${q ? `被「${q.name}」的盟主${q.by}佔領了` : '失守了'}。已收回稅收 ${fmt(game.lastTax || 0)} 金幣。`, true); toast('曙光城換人佔領了！'); if (live) sfx('die'); dirty = true; save(); },
     raidskip(o) { log('bad', `你沒有應戰，「${o.house.name}」得到 ${LEAGUE.war} 分聯賽積分。`, true); dirty = true; save(); },
     league(o) { const p = LEAGUE.prize[o.rank - 1], t = `血盟聯賽上週第 ${o.rank} 名${p ? `，得到 ${fmt(o.gold)} 金幣和${o.prize.bl ? '祝福的' : ''}${ITEMS[o.prize.id].name}${o.rank === 1 ? '，還有稱號「聯賽冠軍」' : ''}！` : '，前三名才有獎勵。'}`; log(p ? 'lvup' : 'sys', t, true); toast(t); if (p && live) sfx('levelup'); save(); },
     async raidwarn(q) {
@@ -2966,8 +3019,8 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
   async function onlineAsk() { if (onlineAsked || onlinePref() || !canOnline() || $('askDlg').open) return; onlineAsked = true; const v = await ask('開啟線上模式？', ['開啟後，同一張地圖的玩家會互相看見，也可以跨裝置組隊。', '其他玩家會看到你的角色名稱、職業、等級和位置。連線是玩家之間直接建立，對方的電腦可能得知你的 IP 位址。之後可以在「隊伍」分頁隨時開關。'], [['0', '先不要', 'alt'], ['1', '開啟', 'main']]); if (v) store.set(ONLINE, v); dirty = true; }
   const info2 = () => { const c = game.clanInfo(); return c ? c.name : ''; };
   async function palAsk({ name, clan, yes, no }) { if ($('askDlg').open || !game) return no(); const G = game; await ask('結盟邀請', [`「${clan}」的盟主${name}想和你的血盟結盟。`, '結盟後，任何一方發動血盟戰爭或攻城，另一方在線的玩家都會收到召集，一起進攻。'], [[null, '婉拒', 'alt'], ['y', '結盟', 'main']]) === 'y' && game === G ? yes() : no(); }
-  async function duelAsk({ name, clan, yes, no }) {
-    if ($('askDlg').open || !game) return no(); const G = game, t = setTimeout(() => $('askDlg').open && $('askDlg').close(), 20000), a = await ask('收到宣戰！', [`「${clan}」的盟主${name}向你的血盟宣戰，雙方在線的盟員會本人上場即時對打，離線的由分身代打。`, '倒下的人要等戰鬥結束，一方全部倒下就分出勝負，限時 8 分鐘。倒下不會損失經驗或物品，獲勝可以得到金幣和戰利品。', '20 秒內沒有回答，就由你們的分身應戰。'], [[null, '不應戰', 'alt'], ['y', '應戰', 'red']]); clearTimeout(t); a === 'y' && game === G ? yes() : no();
+  async function duelAsk({ name, clan, city, yes, no }) {
+    if ($('askDlg').open || !game) return no(); const G = game, t = setTimeout(() => $('askDlg').open && $('askDlg').close(), 20000), a = await ask(city ? '有人攻打曙光城！' : '收到宣戰！', [city ? `「${clan}」的盟主${name}來搶曙光城。應戰的話，雙方血盟和聯盟的在線玩家在城外決戰，輸了就失去城堡。離線的由分身代打。` : `「${clan}」的盟主${name}向你的血盟宣戰，雙方在線的盟員會本人上場即時對打，離線的由分身代打。`, '倒下的人要等戰鬥結束，一方全部倒下就分出勝負，限時 8 分鐘。倒下不會損失經驗或物品，獲勝可以得到金幣和戰利品。', city ? '20 秒內沒有回答，就由守軍分身守城。' : '20 秒內沒有回答，就由你們的分身應戰。'], [[null, '不應戰', 'alt'], ['y', '應戰', 'red']]); clearTimeout(t); a === 'y' && game === G ? yes() : no();
   }
   async function siegeAsk({ from, name, clan, inParty, kind, vs, map }) {
     if (kind === 'world') { const G = game; if ($('askDlg').open) return; if (await ask('世界王召集', [`${name}正在${map}討伐世界王，邀請你一起參戰。`, `加入後會直接前往現場，打倒後每個人各自得到戰利品。${inParty ? '你會先離開目前的隊伍。' : ''}`], [[null, '婉拒', 'alt'], ['y', '一起討伐', 'main']]) === 'y' && game === G) net.enlist(from); return; }
@@ -3017,7 +3070,7 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
     }
     const a = $('autoBtn'); a.setAttribute('aria-pressed', !!s.settings.auto); a.textContent = s.settings.auto ? '自動狩獵' : '手動'; 
     { const ro = $('rollBtn'), h = game.hero, cd = Math.max(0, game.rollCd); ro.querySelector('i').style.transform = `scaleY(${Math.min(1, cd / ROLL.cd)})`; ro.classList.toggle('hot', !cd && game.state !== 'dead' && game.hazard.some(z => { const q = dist(h, z); return q < z.r && !(z.inner && q < z.inner); })); }
-    for (const b of document.querySelectorAll('[data-sk]')) { const k = SKILLS[b.dataset.sk], c = game.cost(k); b.querySelector('i').style.transform = `scaleY(${(game.cd[k.id] || 0) / k.cd})`; b.lastChild.textContent = c; b.classList.toggle('off', s.mp < c); }
+    for (const b of document.querySelectorAll('[data-sk]')) { const k = game.sk(b.dataset.sk), c = game.cost(k); b.querySelector('i').style.transform = `scaleY(${(game.cd[k.id] || 0) / k.cd})`; b.lastChild.textContent = c; b.classList.toggle('off', s.mp < c); }
     for (const b of document.querySelectorAll('[data-pot]')) { const w = b.dataset.pot, n = Object.keys(s.stack).filter(i => ITEMS[i][w]).reduce((t, i) => t + s.stack[i], 0); b.lastChild.textContent = n; b.classList.toggle('off', !n); }
     set('tName', s.name); set('tLv', `Lv ${s.lv}`);
     fill('hpB', s.hp / d.maxHp); set('hpT', `${Math.ceil(s.hp)} / ${d.maxHp}`); fill('mpB', s.mp / d.maxMp); set('mpT', `${Math.floor(s.mp)} / ${d.maxMp}`);
@@ -3026,8 +3079,9 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
     const bf = Object.keys(game.fx).map(i => `${BUFFS[i].name} ${Math.ceil(game.fx[i] / 1000)}`), box = $('buffs'); if (box.dataset.s !== bf.join()) { box.dataset.s = bf.join(); box.replaceChildren(...bf.map(t => el('span', '', t))); }
     $('deadTip').hidden = game.state !== 'dead'; if (game.state === 'dead') set('deadTip', game.deadT > 1e9 ? '你已倒下，等待戰鬥結束' : `${Math.ceil(game.deadT / 1000)} 秒後在營地醒來`);
     if ((miniN = (miniN + 1) % 3) === 0) { Field.mini(game, $('mini')); const m = game.map, a = m.lvs && advise(m, s.lv); set('lvTip', game.rule ? (game.rule === 'none' ? '' : `${RULES[game.rule][0]}：${RULES[game.rule][1]}`) : a ? (game.diff ? `${DIFF[game.diff].name}　` : '') + `怪物 Lv ${m.lvs}　${a[0]}` : m.town ? '安全區' : ''); }
-    partyBar(); const dot = game.s.pts > 0, can = skillsOf(s.classId).some(k => !(k.id in s.skills) && s.lv >= k.lv && s.gold >= k.gold); mark('char', dot); mark('skill', can);
+    partyBar(); const dot = game.s.pts > 0, can = skillsOf(s.classId).some(k => !(k.id in s.skills) && s.lv >= k.lv && s.gold >= k.gold); mark('char', dot); mark('skill', can || skNeed());
   }
+  const skNeed = () => skLeft(game.s) > 0 && Object.keys(game.s.skills).some(id => skLv(game.s, id) < SKUP.max);
   let howOpen = false, partySig = '', miniN = 0;
   function partyBar() {
     const m = game.folk.filter(f => f.party), sig = m.map(f => f.id).join(), box = $('party'), HEALS = { power: 'p2', guard: 'k2', swift: 'e2', veil: 'n2', royal: 'p5', clone: 'n5' };
@@ -3055,6 +3109,10 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
   const gname = g => (g.en ? `+${g.en} ` : '') + (g.bl ? '祝福的' : '') + ITEMS[g.itemId].name;
   const pic = (k, c) => { const i = el('img', c || 'ico'); i.src = ART[k] || ''; i.alt = ''; return i; };
   function cell(it, o = {}) { const b = el(o.f ? 'button' : 'div', `cell t${it.tier}${o.bl ? ' holy' : ''}${o.no ? ' no' : ''}${it.bless ? ' bless' : ''}`); const im = pic(iconOf(it)); if (it.hue) im.style.filter = `hue-rotate(${it.hue}deg)`; b.append(im); if (o.en) b.append(el('em', '', '+' + o.en)); if (o.n) b.append(el('small', '', o.n)); if (o.f) { b.onclick = o.f; b.setAttribute('aria-pressed', !!o.on); b.setAttribute('aria-label', (o.en ? `+${o.en} ` : '') + (o.bl ? '祝福的' : '') + it.name); b.title = (o.bl ? '祝福的' : '') + it.name; } return b; }
+  const mercAsk = async (m) => {
+    const G = game, s = G.s, c = s.clan; let out = null; if (c.members.length >= clanCap(s)) { const list = [...c.members].sort((a, b) => !!a.cid - !!b.cid || (a.star || 0) - (b.star || 0) || a.rank - b.rank || a.lv - b.lv).slice(0, 4), v = await ask(`名額已滿，要用${m.name}替換誰？`, ['被替換的人會離開血盟。要替換其他人，可以先到「血盟 → 盟員」除名。'], [[null, '取消', 'alt'], ...list.map((x, i) => [String(i), `${x.name}（${x.cid ? '玩家' : x.star ? MERC.star[x.star][0] : '盟員'}，${RANKS[x.rank]}）`, x.cid ? 'red' : ''])]); if (!v || game !== G) return; out = list[+v]; }
+    if (G.hire(m.i, out)) { sfx('levelup'); log('lvup', `${MERC.star[m.star][0]}「${m.name}」加入血盟${out ? `，替換了${out.name}` : ''}。`, true); save(); } else toast('金幣不足，或名額已滿。'); dirty = true;
+  };
   const act = f => () => { f(); dirty = true; draw(); };
   const subs = { bank: 'bag', items: 'bag', forge: 'bag', setbook: 'bag', power: 'char', codex: 'char', title: 'char', talent: 'char', tower: 'char' };
   const segBar = list => { const bar = el('div', 'seg'); for (const q of list) { const b = keyed(el('button', '', q.name), q.key); b.type = 'button'; b.setAttribute('aria-pressed', !!q.on); if (q.dot) b.append(el('span', 'dot')); b.onclick = q.go; bar.append(b); } return bar; };
@@ -3068,9 +3126,37 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
   async function rankPush() { const s = game.s, t = game.towerWeek(); if (!rankOn() || !t.best) return; const { F, db } = Cloud.raw(); try { await F.setDoc(F.doc(db, 'tower', String(t.wk), 'r', `${user.uid}~${s.cid}`), { name: s.name, cls: s.classId, lv: s.lv, re: s.re, f: t.best, at: F.serverTimestamp() }); rankAt = 0; if (tab === 'tower') rankLoad(); } catch (e) { rankFail(e); } }
   const rankFail = e => { rankNote = /permission/i.test(e.code || '') ? '排名需要更新 Firebase 規則才能使用。' : '暫時讀不到排名，請稍後再試。'; dirty = true; };
   async function rankLoad() { if (!rankOn() || Date.now() - rankAt < 15000) return; rankAt = Date.now(); const { F, db } = Cloud.raw(); try { const q = await F.getDocs(F.query(F.collection(db, 'tower', String(weekNo()), 'r'), F.orderBy('f', 'desc'), F.limit(20))); ranks = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => Object.hasOwn(CLASSES, d.cls)); rankNote = ''; } catch (e) { rankFail(e); } dirty = true; }
+  /* ---------- 全服共用：曙光城城主與血盟聯賽 ---------- */
+  let cityKey = '', cityOff = null, city0, cityRev = 0, cityBusy = false, cityNote = '', citySig = '', cityAt = 0, board = null, boardAt = 0, lgSig = '', lgAt = 0, dueAt = 0, sharedAt = 0;
+  const whoId = s => `${user.uid}~${s.cid}`, txt = (v, n) => String(v ?? '').slice(0, n), num = (v, a, b) => clamp(Math.floor(+v) || 0, a, b), sharedFail = (e, what) => /permission/i.test(e.code || '') ? `${what}需要更新 Firebase 規則才能使用，現在先照單機方式進行。` : `暫時連不上${what}，稍後會再試。`;
+  const readCity = d => { let r = [], p = []; try { r = JSON.parse(d.roster); p = JSON.parse(d.pals); } catch { /* 名單壞了就當作沒有 */ } const got = d.got && d.got.toMillis ? d.got.toMillis() : Date.now(); return { id: txt(d.id, 40), who: txt(d.who, 80), name: txt(d.name, 8), emblem: num(d.emblem, 0, EMBLEMS.length - 1), by: txt(d.by, 12), lv: num(d.lv, 1, CONFIG.maxLevel), form: txt(d.form, 8), until: Math.min(+d.until || 0, Date.now() + SIEGE.hold + 600000), got, pals: cleanPals(p), roster: (Array.isArray(r) ? r : []).slice(0, 32).filter(m => Array.isArray(m) && Object.hasOwn(CLASSES, m[1])).map(m => ({ name: txt(m[0], 12), cls: m[1], gender: m[2] ? 'female' : 'male', lv: num(m[3], 1, CONFIG.maxLevel) })) }; };
+  const cityData = () => { const s = game.s, c = s.clan, pals = [...HOUSES.filter(h => c.rel[h.id] === 'ally'), ...c.pals].slice(0, 4).map(p => ({ id: p.id, name: p.name, emblem: p.emblem })); return { id: c.id, name: c.name, emblem: c.emblem, who: whoId(s), by: s.name, lv: s.lv, form: c.form, until: c.castle, pals: JSON.stringify(pals), roster: JSON.stringify([{ name: s.name, cls: s.classId, gender: s.gender, lv: s.lv }, ...game.doubles()].slice(0, 32).map(m => [m.name, m.cls, m.gender === 'female' ? 1 : 0, m.lv])) }; };
+  async function cityPush(op) {
+    if (!rankOn() || !game.shared || !game.s.clan) return; const { F, db } = Cloud.raw(), G = game, v = op === 'lose' ? { until: 0 } : cityData(); if (op === 'take') v.got = F.serverTimestamp(); const rev = cityRev; cityBusy = true; cityAt = Date.now(); citySig = op === 'lose' ? '' : cityData().roster + G.s.clan.form;
+    try { await F.setDoc(F.doc(db, 'castle', 'dawn'), { ...v, rev: rev + 1, at: F.serverTimestamp() }, op === 'take' ? {} : { merge: true }); cityRev = Math.max(cityRev, rev + 1); city0 = op === 'lose' ? null : { ...readCity(v), got: op === 'take' ? Date.now() : (city0 && city0.got) || Date.now() }; } catch (e) { if (op === 'take' && game === G) log('bad', '曙光城剛被其他血盟搶先佔領。', true); } cityBusy = false; G.citySeen = undefined;
+  }
+  const boardOf = async wk => { const { F, db } = Cloud.raw(), q = await F.getDocs(F.query(F.collection(db, 'league', String(wk), 'r'), F.orderBy('pts', 'desc'), F.limit(50))); return q.docs.map(d => { const v = d.data(); return { id: txt(v.id, 40), name: txt(v.name, 8), by: txt(v.by, 12), lv: num(v.lv, 1, CONFIG.maxLevel), emblem: num(v.emblem, 0, EMBLEMS.length - 1), pts: num(v.pts, 0, 9999) }; }).filter(v => v.id && v.name); };
+  async function boardLoad() { if (!rankOn() || Date.now() - boardAt < 20000) return; boardAt = Date.now(); try { board = await boardOf(weekNo()); } catch (e) { board = null; cityNote = sharedFail(e, '真人聯賽'); } dirty = true; }
+  async function sharedTick() {
+    if (Date.now() - sharedAt < 2000) return; sharedAt = Date.now(); const on = rankOn(), key = on ? user.uid : '';
+    if (key !== cityKey) { cityKey = key; if (cityOff) cityOff(); cityOff = null; city0 = undefined; cityNote = ''; board = null; if (on) try { const { F, db } = Cloud.raw(); cityOff = F.onSnapshot(F.collection(db, 'castle'), q => { const d = q.docs.find(d => d.id === 'dawn'), v = d && d.data(); cityRev = v ? +v.rev || 0 : 0; city0 = v ? readCity(v) : null; dirty = true; }, e => { city0 = undefined; cityNote = sharedFail(e, '全服曙光城'); dirty = true; }); } catch (e) { cityNote = sharedFail(e, '全服曙光城'); } else if (game) { game.city = null; game.shared = false; } }
+    const G = game; if (!G) return; G.leagueNet = on; if (!on) { if (G.s.clan && G.s.clan.lg.due) G.leaguePay(G.leagueTable(true, null, G.s.clan.lg.due).findIndex(q => q.me) + 1); return; }
+    if (city0 !== undefined && !cityBusy && !G.siege && G.citySeen !== city0) { G.citySeen = city0; G.setCity(city0); }
+    const c = G.s.clan; if (!c) return; if (G.shared && !cityBusy && !G.siege && c.castle > Date.now() && G.holder() && G.holder().id === c.id && Date.now() - cityAt > 300000 && citySig !== cityData().roster + c.form) cityPush('keep');
+    const sig = [c.id, c.lg.wk, c.lg.pts].join(); if (c.lg.pts > 0 && sig !== lgSig && Date.now() - lgAt > 8000) { lgAt = Date.now(); const { F, db } = Cloud.raw(); try { await F.setDoc(F.doc(db, 'league', String(c.lg.wk), 'r', whoId(G.s)), { id: c.id, name: c.name, emblem: c.emblem, by: G.s.name, lv: G.s.lv, pts: Math.min(2000, c.lg.pts), at: F.serverTimestamp() }); lgSig = sig; boardAt = 0; } catch (e) { lgAt = Date.now() + 60000; cityNote = sharedFail(e, '真人聯賽'); } }
+    if (c.lg.due && Date.now() - dueAt > 10000) { dueAt = Date.now(); let b = null; try { b = await boardOf(c.lg.due.wk); } catch { /* 讀不到就用自己的紀錄結算 */ } if (game === G && c.lg.due) G.leaguePay(G.leagueTable(true, b, c.lg.due).findIndex(q => q.me) + 1); }
+    if (tab === 'clan' && sub2.clan === 'lg' && Date.now() - boardAt > 60000) boardLoad();
+  }
+  /* 攻打真人城主：盟主在線時先請他應戰，沒有應戰就攻打他的守軍 */
+  async function attackCity() {
+    const G = game, q = G.holder(); if (!q) return G.startSiege() || toast(G.siegeWhy()); const p = [...net.peers.entries()].find(([c, p]) => p.clan && p.clan.id === q.id && p.clan.rank === 3 && net.fresh(c, 5000));
+    if (await ask(`攻打「${q.name}」佔領的曙光城？`, [`花費 ${fmt(SIEGE.cost)} 金幣。城主是${q.by}（Lv ${q.lv}），守軍約 ${q.roster.length} 人${q.pals.length ? `，聯盟${q.pals.map(x => x.name).join('、')}會幫忙防守` : ''}。`, p ? `${q.by}現在在線。他應戰的話，雙方血盟和聯盟的在線玩家本人在城外決戰，贏了就佔領城堡。20 秒內沒有應戰，就改攻打城門和他的守軍。` : `${q.by}不在線上，由他的盟員分身守城：打破城門並打倒城主就能佔領。`, '你在線的盟員和聯盟會收到召集。'], [[null, '取消', 'alt'], ['y', '攻城', 'red']]) !== 'y' || game !== G) return;
+    let d = null; if (p) { toast('已送出戰帖，等待城主應戰…'); const r = await net.challenge(p[0], true); if (game !== G) return; if (r.why) toast(`${r.why}，改為攻打守軍。`); else d = r; } if (!G.startSiege(d)) toast(G.siegeWhy()); dirty = true;
+  }
   /* 分頁裡的第二層：一次只看一塊 */
   const sub2 = { skill: 'act', map: 'world', party: 'team', clan: 'home', shop: 'potion' };
   const pages = (key, list) => {
+    if (key === 'clan' && sub2.clan === 'lg' && !board) boardLoad();
     if (!list.some(q => q[0] === sub2[key])) sub2[key] = list[0][0];
     const bar = segBar(list.map(([id, name, , dot]) => ({ name, dot, key: `u-${key}-${id}`, on: id === sub2[key], go: () => { sub2[key] = id; $('side').scrollTop = 0; dirty = true; draw(); } })));
     return [bar, ...list.find(q => q[0] === sub2[key])[2]];
@@ -3163,13 +3249,15 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       return [bagBar(), section('倉庫管理員', el('p', 'dim', `同一個帳號的角色共用這個倉庫。點一下就能存入或領出。${bankNote}`), all), section(`倉庫金幣 ${fmt(vault)}`, el('p', 'dim', `身上有 ${fmt(s.gold)} 金幣。存在倉庫的金幣，倒下時不會掉。`), gold), section(`倉庫 ${bankUsed(b)} / ${BANK_MAX}，點一下領出`, held.length ? g2 : el('p', 'dim', '倉庫是空的。')), section('背包，點一下存入', g1.children.length ? g1 : el('p', 'dim', '背包空空的。'))];
     },
     skill() {
-      const s = game.s, all = skillsOf(s.classId).sort((a, b) => a.lv - b.lv), line = k => {
-        const li = el('li'), has = k.id in s.skills, ic = el('div', 'sk' + (has ? '' : ' off')), t = el('div'), kind = { hit: '單體攻擊', aoe: '範圍攻擊', heal: k.all ? '全隊治療' : '治療', buff: '全隊增益', summon: '召喚' }[k.kind]; t.append(el('b', '', k.name), el('p', '', k.fx ? `${k.desc}` : `${kind}。${k.desc}。魔力 ${game.cost(k)}，冷卻 ${k.cd / 1000} 秒`));
+      const s = game.s, all = skillsOf(s.classId).sort((a, b) => a.lv - b.lv).map(k => game.sk(k.id)), left = skLeft(s), pc = v => Math.round(v * 100) + '%', gain = k => { const n = skLv(s, k.id) - 1; return !n ? '' : k.fx ? `效果 +${pc(SKUP.fx * n)}` : k.kind === 'hit' || k.kind === 'aoe' ? `傷害 +${pc(SKUP.hit * n)}、冷卻 -${pc(SKUP.cd * n)}` : k.kind === 'heal' ? `治療 +${pc(SKUP.heal * n)}、冷卻 -${pc(SKUP.cd * n)}` : `持續 +${pc(SKUP.ms * n)}、冷卻 -${pc(SKUP.bcd * n)}`; }, line = k => {
+        const li = el('li'), has = k.id in s.skills, ic = el('div', 'sk' + (has ? '' : ' off')), t = el('div'), kind = { hit: '單體攻擊', aoe: '範圍攻擊', heal: k.all ? '全隊治療' : '治療', buff: '全隊增益', summon: '召喚' }[k.kind]; t.append(el('b', '', has ? `${k.name}　${skLv(s, k.id)} 級` : k.name), el('p', '', k.fx ? `${k.desc}` : `${kind}。${k.desc}。魔力 ${game.cost(k)}，冷卻 ${+(k.cd / 1000).toFixed(1)} 秒`)); if (has && gain(k)) t.append(el('p', 'on', gain(k)));
         let a; if (has && k.fx) a = el('span', 'on', '常駐'); else if (has) { a = el('label', 'switch'); const c = el('input'); c.type = 'checkbox'; c.checked = s.skills[k.id]; keyed(c, 'au' + k.id); c.onchange = act(() => { s.skills[k.id] = c.checked; }); a.append(c, '自動'); }
         else { a = keyed(btn(s.lv < k.lv ? `${k.lv} 級` : `${fmt(k.gold)} 金幣`, 'mini', act(() => { if (game.learn(k.id)) { sfx('enchant_ok'); log('lvup', `學會了「${k.name}」！`, true); save(); } })), 'le' + k.id); a.disabled = s.lv < k.lv || s.gold < k.gold; a.setAttribute('aria-label', `學習${k.name}，${a.textContent}`); }
-        const im = pic(iconOf(k)); if (k.hue) im.style.filter = `hue-rotate(${k.hue}deg)`; if (k.beast) im.style.objectFit = 'contain'; ic.append(im); li.append(ic, t, a); return li;
+        const im = pic(iconOf(k)); if (k.hue) im.style.filter = `hue-rotate(${k.hue}deg)`; if (k.beast) im.style.objectFit = 'contain'; ic.append(im); if (has) { const up = keyed(btn(skLv(s, k.id) >= SKUP.max ? '滿級' : '升級', 'mini main', act(() => { if (game.upSkill(k.id)) { sfx('enchant_ok'); log('lvup', `「${k.name}」升到 ${skLv(s, k.id)} 級。`); save(); } })), 'su' + k.id); up.disabled = left < 1 || skLv(s, k.id) >= SKUP.max; up.setAttribute('aria-label', `升級${k.name}`); const w = el('div', 'skacts'); w.append(a, up); a = w; } li.append(ic, t, a); return li;
       }, group = f => { const ul = el('ul', 'list'); ul.append(...all.filter(f).map(line)); return ul; }, got = f => `${all.filter(k => f(k) && k.id in s.skills).length} / ${all.filter(f).length}`;
-      return pages('skill', [['act', `主動 ${got(k => !k.fx)}`, [section('主動魔法', el('p', 'dim', '等級和金幣足夠，點右邊的按鈕就能學，在哪裡都可以。勾選「自動」會在適當時機施放。'), group(k => !k.fx))]], ['pas', `被動 ${got(k => k.fx)}`, [section('被動技能', el('p', 'dim', '學會後永遠有效，不用施放。'), group(k => k.fx))]]]);
+      const mkRe = () => { const re = keyed(btn(`重置配點，${fmt(SKUP.reset)} 金幣`, 'alt', act(async () => { if (await ask('重置魔法配點？', `所有魔法回到 1 級，點數全部退回。花費 ${fmt(SKUP.reset)} 金幣。`, [[null, '取消', 'alt'], ['y', '重置', 'red']]) === 'y') { if (!game.resetSkills()) toast('金幣不足。'); dirty = true; save(); } })), 'sr'); re.disabled = !Object.keys(s.sk).length || s.gold < SKUP.reset; return re; };
+      const ptBox = () => section(`魔法點數，剩 ${left} 點`, el('p', 'dim', `每 ${SKUP.every} 級得到 1 點，每點讓一個魔法升 1 級，最高 ${SKUP.max} 級。轉生後重新升級還會再拿到點數，已經有的不會消失。目前共得到 ${skTotal(s)} 點，下一點在 ${s.lv >= CONFIG.maxLevel ? '轉生後' : ` ${(Math.floor(s.lv / SKUP.every) + 1) * SKUP.every} 級`}。`), mkRe());
+      return pages('skill', [['act', `主動 ${got(k => !k.fx)}`, [ptBox(), section('主動魔法', el('p', 'dim', '等級和金幣足夠，點右邊的按鈕就能學，在哪裡都可以。勾選「自動」會在適當時機施放。'), group(k => !k.fx))]], ['pas', `被動 ${got(k => k.fx)}`, [ptBox(), section('被動技能', el('p', 'dim', '學會後永遠有效，不用施放。'), group(k => k.fx))]]]);
     },
     map() {
       const s = game.s, box = el('div', 'world'), here = game.map; box.append(pic('world', 'wbg'));
@@ -3217,8 +3305,8 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       if (!s.clan) return pages('clan', [['home', '血盟', [section('血盟', head), section('外交', el('p', 'dim', HOUSES.map(h => `${h.name}：${REL[G.relOf(h.id)][0]}`).join('、') + '。由盟主決定。')), section('我的貢獻', el('p', '', `累計 ${fmt(s.clanRef.given || 0)} 點血盟經驗${s.clanRef.pend ? `，其中 ${fmt(s.clanRef.pend)} 點等盟主上線時送達` : ''}。`), el('p', 'dim', '每打倒一隻怪物 +1、首領 +5、BOSS +50。')), section('管理', keyed(btn('離開血盟', 'red', act(async () => { if (await ask('離開血盟？', '會失去血盟加成，之後要重新被邀請才能加入。', [[null, '取消', 'alt'], ['y', '離開', 'red']]) !== 'y' || game !== G) return; net.send({ t: 'cbye', id: s.clanRef.id }); s.clanRef = null; dirty = true; save(); })), 'cl'))]], ['task', `任務 ${q.got.length}/${DAILY.length}`, [daily, giving]]]);
       const c = s.clan, lv = info.lv, lo = CLAN.need[lv - 1], hi = CLAN.need[lv], b = el('div', 'bar xp'), f = el('i'); f.style.transform = `scaleX(${hi ? (c.exp - lo) / (hi - lo) : 1})`; b.append(f, el('span', '', hi ? `${fmt(c.exp)} / ${fmt(hi)}` : '最高等級'));
       const call = keyed(btn('召集盟友入隊', 'main', act(() => { const n = G.guest ? 0 : G.summon(); if (n) { sfx('levelup'); Field.add({ k: 'rise', col: '#ffc83d', d: 1100 }); log('gain', `${n} 位盟友前來會合。`, true); save(); } else toast(G.guest ? '目前跟著其他視窗狩獵，由那邊的隊長召集。' : '沒有可以召集的盟友，或隊伍已滿。'); })), 'cs');
-      const ul = el('ul', 'list mates'); for (const m of [...c.members].sort((a, b) => b.rank - a.rank || b.lv - a.lv)) { const li = el('li'), t = el('div'), a = el('div', 'acts'), id = m.cid || m.name; t.append(el('b', '', `${m.name}　Lv ${m.lv}`), el('p', '', `${RANKS[m.rank]}${m.cid ? `，玩家，貢獻 ${fmt(m.ct)}` : ''}${m.cid && net.fresh(m.cid) || !m.cid && G.folk.some(f => f.party && f.name === m.name) ? '，在線' : ''}`));
-        const up = keyed(btn('升', 'mini', act(() => { G.setRank(m, m.rank + 1) ? (sfx('enchant_ok'), save()) : toast(`守護騎士最多 ${G.rankMax()} 位。`); })), 'cu' + id), dn = keyed(btn('降', 'mini alt', act(() => { G.setRank(m, m.rank - 1); save(); })), 'cw' + id), x = keyed(btn('除名', 'mini red', act(async () => { if (await ask(`將${m.name}除名？`, '他會離開血盟。', [[null, '取消', 'alt'], ['y', '除名', 'red']]) !== 'y' || game !== G) return; c.members = c.members.filter(q => q !== m); if (m.cid) net.send({ t: 'ckick', to: m.cid, id: c.id }); dirty = true; save(); })), 'cx' + id); up.disabled = m.rank >= 2; dn.disabled = m.rank <= 0; up.setAttribute('aria-label', `提升${m.name}的階級`); dn.setAttribute('aria-label', `降低${m.name}的階級`); a.append(up, dn, x); li.append(pic(`face_${m.cls}_${m.gender}`, 'thumb'), t, a); ul.append(li); }
+      const ul = el('ul', 'list mates'); for (const m of [...c.members].sort((a, b) => b.rank - a.rank || b.lv - a.lv)) { const li = el('li'), t = el('div'), a = el('div', 'acts'), id = m.cid || m.name; t.append(el('b', '', `${m.name}　Lv ${m.lv}`), el('p', '', `${RANKS[m.rank]}${m.star ? `，${MERC.star[m.star][0]}` : ''}${m.cid ? `，玩家，貢獻 ${fmt(m.ct)}` : ''}${m.cid && net.fresh(m.cid) || !m.cid && G.folk.some(f => f.party && f.name === m.name) ? '，在線' : ''}`));
+        const up = keyed(btn('升', 'mini', act(() => { G.setRank(m, m.rank + 1) ? (sfx('enchant_ok'), save()) : toast(`守護騎士最多 ${G.rankMax()} 位。`); })), 'cu' + id), dn = keyed(btn('降', 'mini alt', act(() => { G.setRank(m, m.rank - 1); save(); })), 'cw' + id), x = keyed(btn('除名', 'mini red', act(async () => { if (await ask(`將${m.name}除名？`, '他會離開血盟。', [[null, '取消', 'alt'], ['y', '除名', 'red']]) !== 'y' || game !== G) return; G.dismiss(m); dirty = true; save(); })), 'cx' + id); up.disabled = m.rank >= 2; dn.disabled = m.rank <= 0; up.setAttribute('aria-label', `提升${m.name}的階級`); dn.setAttribute('aria-label', `降低${m.name}的階級`); a.append(up, dn, x); li.append(pic(`face_${m.cls}_${m.gender}`, 'thumb'), t, a); ul.append(li); }
       const dipl = () => { const u = el('ul', 'list mates'); for (const h of HOUSES) { const r = c.rel[h.id], li = el('li'), t = el('div'), a = el('div', 'acts'), st = el('p', '', REL[r][0]); st.style.color = REL[r][1]; st.style.fontWeight = 800; t.append(el('b', '', h.name), st);
         for (const [k, n, cls] of [['ally', '結盟', 'main'], ['neutral', r === 'war' ? '談和' : '中立', 'alt'], ['war', '宣戰', 'red']]) if (k !== r) { const x = keyed(btn(n, 'mini ' + cls, act(async () => { const note = k === 'ally' ? `送上 ${fmt(5000 * lv)} 金幣的贈禮。對方可能拒絕，禮物不退還。` : k === 'war' ? '遇到對方盟員會互相攻擊，打倒他們不會扣正義值。' : r === 'war' ? `談和需要 ${fmt(10000 * lv)} 金幣。` : '解除聯盟，之後互不干涉。'; if (await ask(`${n}：${h.name}`, note, [[null, '取消', 'alt'], ['y', n, k === 'war' ? 'red' : 'main']]) !== 'y' || game !== G) return; const v = G.diplomacy(h.id, k); if (v === true) { log('lvup', `與「${h.name}」的關係變成${REL[k][0]}。`, true); sfx(k === 'war' ? 'enchant_fail' : 'levelup'); } else if (v) toast(v); dirty = true; save(); })), 'dp' + h.id + k); x.setAttribute('aria-label', `${n}${h.name}`); if (k === 'ally' && r === 'war') x.disabled = true; a.append(x); }
         li.append(badge(h), t, a); u.append(li); }
@@ -3234,7 +3322,7 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       const warBox = () => {
         const u = el('ul', 'list mates'), rivals = [...net.peers.values()].filter(p => p.clan && p.clan.rank === 3 && p.clan.id !== c.id), row = (h, note, go) => { const li = el('li'), t = el('div'), a = el('div', 'acts'), why = G.warWhy(h.id), x = keyed(btn('開戰', 'mini red', go), 'wr' + h.id); x.disabled = !!why; x.setAttribute('aria-label', `對${h.name}開戰`); t.append(el('b', '', h.name), el('p', '', why ? `${note}。${why}` : note)); a.append(x); li.append(badge(h), t, a); u.append(li); };
         const fight = async (h, get, p) => { const mode = await ask(`對「${h.name}」開戰？`, [p ? `花費 ${fmt(WAR.cost)} 金幣。先向對方盟主下戰帖，他應戰後，雙方在線的盟員本人上場即時對打，離線的由分身代打。對方 20 秒內沒有應戰，就改打他們的分身。` : `花費 ${fmt(WAR.cost)} 金幣。所有盟員都會到場，離線的由分身代打；線上玩家會收到召集。`, ...(p ? ['打倒敵方全部盟員就獲勝，限時 8 分鐘。'] : [`殲滅戰：打倒敵方全部盟員就獲勝。據點戰：搶三個旗點，每個旗點每秒 1 分，先到 ${FLAGS.need} 分獲勝，倒下的人會重新上場。限時 8 分鐘。`, `敵方今天的陣型是「${FORMS[G.foeForm(h.id)][0]}」。${G.coalition(h.id).length ? `${G.coalition(h.id).map(x => x.name).join('、')}派兵支援對方。` : ''}${G.kitFor('war').length ? `另外出動${G.kitFor('war').map(k => KIT[k][0]).join('、')}，共 ${fmt(G.kitFor('war').reduce((t, k) => t + KIT[k][1], 0))} 金幣。` : ''}`]), '同一個血盟要隔 1 小時才能再打。'], p ? [[null, '取消', 'alt'], ['y', '開戰', 'red']] : [[null, '取消', 'alt'], ['f', '據點戰', 'main'], ['y', '殲滅戰', 'red']]); if (!mode || game !== G) return; const foe = await get(); if (game !== G) return; if (!foe) return toast('對方沒有回應，請稍後再試。'); if (!G.startWar(foe, { flags: mode === 'f' })) toast(G.warWhy(foe.id)); dirty = true; };
-        for (const p of rivals) row(p.clan, `玩家${p.name}的血盟，${p.clan.lv} 級`, () => fight(p.clan, async () => { toast('已送出戰帖，等待對方應戰…'); const q = await net.challenge(p.cid); if (!q.why) return q; toast(`${q.why}，改由對方的分身出戰。`); return net.scout(p.cid); }, p)); for (const h of HOUSES) row(h, `約 ${HOUSE_SIZE[h.id]} 人，強度 ${G.foeLv(h.id)}，獎金 +${Math.round(G.foeLv(h.id) * FOE.gold * 100)}%。${TACTIC[h.id][0]}：${TACTIC[h.id][1]}。今天的陣型：${FORMS[G.foeForm(h.id)][0]}。${G.coalition(h.id).length ? `聯軍：${G.coalition(h.id).map(x => x.name).join('、')}` : ''}`, () => fight(h, async () => h));
+        for (const p of rivals) row(p.clan, `玩家${p.name}的血盟，${p.clan.lv} 級`, () => fight(p.clan, async () => { toast('已送出戰帖，等待對方應戰…'); const q = await net.challenge(p.cid); if (!q.why) return q; toast(`${q.why}，改由對方的分身出戰。`); return net.scout(p.cid); }, p)); for (const h of HOUSES) row(h, `約 ${HOUSE_SIZE[h.id]} 人，強度 ${G.foeLv(h.id)}，獎金 +${Math.round(G.foeLv(h.id) * FOE.gold * 100)}%。${TACTIC[h.id][0]}：${TACTIC[h.id][1]}。今天的陣型：${FORMS[G.foeForm(h.id)][0]}${G.coalition(h.id).length ? `。聯軍：${G.coalition(h.id).map(x => x.name).join('、')}` : ''}`, () => fight(h, async () => h));
         return section(`血盟戰爭 ${c.won || 0} 勝 ${c.lost || 0} 敗`, el('p', 'dim', `我方會有 ${1 + c.members.length} 位盟員到場，${G.helpers().length ? `聯盟另外派 ${G.helpers().length} 人一起進攻` : '結盟後聯盟會派人一起進攻'}。獲勝得到金幣，並有機會得到「盟誓」套裝、祝福卷軸或強化卷軸，血盟經驗 +${WAR.exp}。每贏一次，對方下次會更強，獎金也更高；輸了會退一級。`), ...(rivals.length ? [] : [keyed(el('p', '', noRival()), 'nr')]), u);
       };
       const deployBox = () => {
@@ -3244,13 +3332,13 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
         return [section('陣型', el('p', 'dim', '猛攻剋護衛，護衛剋鐵壁，鐵壁剋猛攻。剋制對方時傷害 +15%，被剋制時敵人傷害 +15%。敵方陣型每天更換，寫在「戰爭」頁。'), form), section('據點戰分兵', plan), section('器械', el('p', 'dim', '選好後每場戰鬥自動出動並扣金幣，金幣不夠就不出動。衝車只用在攻城，拒馬只用在守城。'), kit)];
       };
       const leagueBox = () => {
-        const u = el('ul', 'list mates'), lg = c.lg; G.leagueTable().forEach((h, i) => { const li = el('li', h.me ? 'me' : ''), t = el('div'); t.append(el('b', '', `第 ${i + 1} 名　${h.name}`), el('p', '', h.me ? '你的血盟' : `強度 ${G.foeLv(h.id)}`)); li.append(badge(h), t, el('b', '', `${h.pts} 分`)); u.append(li); });
+        const u = el('ul', 'list mates'), lg = c.lg; const live = rankOn() && board; G.leagueTable(false, live).slice(0, 30).forEach((h, i) => { const li = el('li', h.me ? 'me' : ''), t = el('div'); t.append(el('b', '', `第 ${i + 1} 名　${h.name}`), el('p', '', h.me ? '你的血盟' : h.npc ? `電腦血盟，強度 ${G.foeLv(h.id)}` : `玩家${h.by}，Lv ${h.lv}`)); li.append(badge(h), t, el('b', '', `${h.pts} 分`)); u.append(li); });
         const n = G.coalition('').length, next = COALITION.find(q => G.menace() < q);
-        return [section('本週血盟聯賽', el('p', 'dim', `盟戰獲勝 ${LEAGUE.war} 分、攻城成功 ${LEAGUE.siege} 分、守城成功 ${LEAGUE.hold} 分；輸了對方得 ${LEAGUE.war} 分。每週一結算${lg.last ? `，上週第 ${lg.last.rank} 名，${lg.last.pts} 分` : ''}。`), u), section('獎勵', ...LEAGUE.prize.map((p, i) => el('p', '', `第 ${i + 1} 名：${fmt(p[0])} 金幣、${p[1]}`))), section('敵方聯軍', el('p', 'dim', `敵方五個血盟的強度總和是 ${G.menace()}。${n ? `現在每場戰鬥會有 ${n} 個血盟支援對手，也會主動來攻打你。` : '目前還沒有結盟。'}${next ? `總和到 ${next} 時，會${n ? '再多一個血盟加入' : '開始結盟對付你'}。` : ''}搭檔每週更換；和你結盟的血盟不會加入。`))];
+        return [section('本週血盟聯賽', el('p', 'dim', `盟戰獲勝 ${LEAGUE.war} 分、攻城成功 ${LEAGUE.siege} 分、守城成功 ${LEAGUE.hold} 分；${live ? '所有玩家的血盟都在同一個榜上。' : rankOn() ? cityNote || '正在讀取其他玩家的積分。' : '用 Google 登入後，會和所有玩家的血盟一起排名。'}每週一結算${lg.last ? `，上週第 ${lg.last.rank} 名，${lg.last.pts} 分` : ''}。`), u), section('獎勵', ...LEAGUE.prize.map((p, i) => el('p', '', `第 ${i + 1} 名：${fmt(p[0])} 金幣、${p[1]}`))), section('敵方聯軍', el('p', 'dim', `敵方五個血盟的強度總和是 ${G.menace()}。${n ? `現在每場戰鬥會有 ${n} 個血盟支援對手，也會主動來攻打你。` : '目前還沒有結盟。'}${next ? `總和到 ${next} 時，會${n ? '再多一個血盟加入' : '開始結盟對付你'}。` : ''}搭檔每週更換；和你結盟的血盟不會加入。`))];
       };
-      const siegeBox = () => { const why = G.siegeWhy(), own = c.castle > Date.now(), kids = [el('p', 'dim', own ? `曙光城由你的血盟佔領，還有 ${dur(c.castle - Date.now())}。全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。上線期間，敵方每隔幾小時會來攻城，開打前 1 分鐘會通知；守住就延長 12 小時，城門被攻破就失去城堡。` : `10 分鐘內打破城門並打倒守城盟主，就能佔領 3 天。箭塔會不定時落箭，城門受損時守軍會增援。佔領後全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。${net.peers.size ? `目前有 ${net.peers.size} 位玩家在線上，發動時會一起召集。` : '發動時，線上的玩家會一起被召集。'}`)]; if (G.tax() >= 1000 || (G.tax() > 0 && !own)) kids.push(keyed(btn(`領取稅收 ${fmt(G.tax())} 金幣`, 'main', act(() => { const n = G.claimTax(); log('gain', `領取稅收 ${fmt(n)} 金幣。`, true); sfx('drop'); save(); })), 'tx')); if (!own) { const x = keyed(btn(`發動攻城，${fmt(SIEGE.cost)} 金幣`, 'red', act(() => { G.startSiege() || toast(G.siegeWhy()); })), 'sg'); x.disabled = !!why; kids.push(x); if (why) kids.push(el('p', 'dim', why + '。')); } return section('攻城：曙光城', ...kids); };
+      const siegeBox = () => { const why = G.siegeWhy(), own = c.castle > Date.now(), kids = [el('p', 'dim', own ? `曙光城由你的血盟佔領，還有 ${dur(c.castle - Date.now())}。全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。上線期間，敵方每隔幾小時會來攻城，開打前 1 分鐘會通知；守住就延長 12 小時，城門被攻破就失去城堡。` : `10 分鐘內打破城門並打倒守城盟主，就能佔領 3 天。箭塔會不定時落箭，城門受損時守軍會增援。佔領後全盟經驗額外 +${SIEGE.exp * 100}%，每天稅收 ${fmt(SIEGE.tax)} 金幣，商店買東西 ${10 - SIEGE.buy * 10} 折、賣東西多 ${SIEGE.sell * 100}%。${net.peers.size ? `發動時，在線的盟員和聯盟會收到召集。`   : '發動時，在線的盟員和聯盟會一起被召集。'}`)]; if (G.tax() >= 1000 || (G.tax() > 0 && !own)) kids.push(keyed(btn(`領取稅收 ${fmt(G.tax())} 金幣`, 'main', act(() => { const n = G.claimTax(); log('gain', `領取稅收 ${fmt(n)} 金幣。`, true); sfx('drop'); save(); })), 'tx')); if (!own) { const x = keyed(btn(`發動攻城，${fmt(SIEGE.cost)} 金幣`, 'red', attackCity), 'sg'); x.disabled = !!why; kids.push(x); if (why) kids.push(el('p', 'dim', why + '。')); } if (own && G.shared) kids.push(el('p', 'dim', '曙光城全服只有一座，其他玩家的血盟隨時可能來攻打。你在線時會收到戰帖，由你和聯盟的在線玩家親自防守；不在線時，由盟員分身和聯盟援軍守城。')); const q = G.holder(), hd = el('p', '', q ? `目前城主：${q.id === c.id ? '你的血盟' : `「${q.name}」，盟主${q.by}（Lv ${q.lv}）`}，還有 ${dur(q.until - Date.now())}。` : own ? '' : `目前由電腦血盟「${G.keeper().name}」駐守。`); if (hd.textContent) kids.unshift(hd); if (cityNote) kids.push(el('p', 'dim', cityNote)); else if (!rankOn()) kids.push(el('p', 'dim', '用 Google 登入後，會和所有玩家共用同一座曙光城。')); return section('攻城：曙光城', ...kids); };
       const can = [...net.peers.values()].filter(p => !p.clan), inv = el('div', 'acts'); for (const p of can) inv.append(keyed(btn(`邀請${p.name}`, 'mini main', () => inviteClan(p.cid)), 'ci' + p.cid));
-      const dissolve = keyed(btn('解散血盟', 'red', act(async () => { if (await ask(`解散「${c.name}」？`, '所有盟員、等級與捐獻都會消失，無法復原。', [[null, '取消', 'alt'], ['y', '解散', 'red']]) !== 'y' || game !== G) return; for (const m of c.members) if (m.cid) net.send({ t: 'ckick', to: m.cid, id: c.id }); s.clan = null; dirty = true; save(); })), 'cz');
+      const dissolve = keyed(btn('解散血盟', 'red', act(async () => { if (await ask(`解散「${c.name}」？`, '所有盟員、等級與捐獻都會消失，無法復原。', [[null, '取消', 'alt'], ['y', '解散', 'red']]) !== 'y' || game !== G) return; for (const m of c.members) if (m.cid) net.send({ t: 'ckick', to: m.cid, id: c.id }); if (c.castle > Date.now()) cityPush('lose'); s.clan = null; dirty = true; save(); })), 'cz');
       return pages('clan', [['home', '血盟', [section('血盟', head, b, el('p', 'dim', `擊敗怪物 +1、首領 +5、BOSS +50 血盟經驗。${hi ? `下一級：${perk(lv + 1)}，名額 +2。` : ''}`)), section('盟友', call, inv), section('管理', dissolve)]], ['task', `任務 ${q.got.length}/${DAILY.length}`, [daily, giving]], ['men', `盟員 ${c.members.length}`, [section(`盟員 ${c.members.length} / ${clanCap(s)}`, el('p', 'dim', '點路人或隊友可以邀請入盟。階級越高，召集來的盟友越強：一般 +5%、守護騎士 +12%。'), ul)]], ['dipl', '外交', [dipl()]], ['war', '戰爭', [warBox(), siegeBox()]], ['form', '部署', deployBox()], ['lg', '聯賽', leagueBox()]]);
     },
     shop() {
@@ -3262,7 +3350,10 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
       const q = s.settings, auto = el('label', 'switch'), ac = keyed(el('input'), 'ah'), buys = game.speedBuys(); ac.type = 'checkbox'; ac.checked = q.buyHaste; ac.onchange = () => { q.buyHaste = ac.checked; if (ac.checked) q.useHaste = true; dirty = true; save(); }; auto.append(ac, '自動購買速度藥水');
       const cost = buys.reduce((t, i) => t + game.buyPrice(i) * 3600000 / ITEMS[i].ms, 0), note = q.buyHaste && !q.useHaste ? '「戰鬥時自動喝各種速度藥水」是關閉的，請到「設定」開啟。' : q.buyHaste && s.gold < AUTO_KEEP + Math.min(...buys.map(i => game.buyPrice(i))) ? `金幣太少，暫停購買。身上會保留 ${fmt(AUTO_KEEP)} 金幣。` : `戰鬥中效果結束又沒有存貨時，自動買一瓶喝下：${buys.map(i => ITEMS[i].name).join('、')}。連續戰鬥每小時約 ${fmt(cost)} 金幣，身上會保留 ${fmt(AUTO_KEEP)} 金幣。`;
       const purse = el('p', 'dim', `持有 ${fmt(s.gold)} 金幣`);
-      return pages('shop', [['potion', '藥水卷軸', [section('自動購買', auto, el('p', 'dim', note)), section('藥水與卷軸', purse, ul)]], ['gear', '裝備', [section('裝備', purse, ul2)]], ['sell', '賣出', [section(`賣東西，持有 ${fmt(s.gold)} 金幣`, ...(game.lordly ? [el('p', '', `曙光城由你的血盟佔領：買東西 ${10 - SIEGE.buy * 10} 折，賣價多 ${SIEGE.sell * 100}%。`)] : []), st, el('p', 'dim', '用不到的裝備：其他職業的武器，或不比身上好、沒強化過的裝備。'))]]]);
+      const c = s.clan, mercPage = () => { if (!c) return [section('招募傭兵', el('p', 'dim', s.classId === 'prince' ? '先建立血盟，才能招募傭兵。' : '只有盟主能招募傭兵。'))]; const ul3 = el('ul', 'list mates'); for (const m of game.mercs()) { const li = el('li'), t = el('div'), b = keyed(btn(m.got ? '已雇用' : '雇用', 'mini main', () => mercAsk(m)), 'mc' + m.i); b.disabled = m.got || s.gold < m.price; b.setAttribute('aria-label', `雇用${m.name}`); t.append(el('b', 't' + m.star * 2, `${m.name}　${MERC.star[m.star][0]}`), el('p', '', `${CLASSES[m.cls].name}，Lv ${m.lv}${m.star ? `，生命與傷害 +${Math.round((MERC.star[m.star][1] - 1) * 100)}%` : ''}。${fmt(m.price)} 金幣`)); li.append(pic(`face_${m.cls}_${m.gender}`, 'thumb'), t, b); ul3.append(li); }
+        const re = keyed(btn(`換一批，${fmt(MERC.refresh)} 金幣`, 'alt', act(() => { if (game.mercRefresh()) { sfx('click'); save(); } else toast('金幣不足。'); })), 'mr'), free = [...net.peers.values()].filter(p => !p.clan), inv = el('div', 'acts'); for (const p of free) inv.append(keyed(btn(`邀請${p.name}`, 'mini main', () => inviteClan(p.cid)), 'mi' + p.cid));
+        return [section(`招募傭兵，盟員 ${c.members.length} / ${clanCap(s)}`, el('p', 'dim', '雇用一次就永久加入血盟，等級會跟著盟主成長，打怪、攻城、守城和盟戰都能上場。名額滿了可以直接替換盟員。每天換一批。'), ul3, re), section('邀請玩家', ...(free.length ? [el('p', 'dim', '這些在線玩家還沒有血盟，本人加入會比傭兵更可靠。'), inv] : [el('p', 'dim', '目前沒有還沒加入血盟的在線玩家。')]))]; };
+      return pages('shop', [['potion', '藥水卷軸', [section('自動購買', auto, el('p', 'dim', note)), section('藥水與卷軸', purse, ul)]], ['gear', '裝備', [section('裝備', purse, ul2)]], ['merc', '傭兵', mercPage()], ['sell', '賣出', [section(`賣東西，持有 ${fmt(s.gold)} 金幣`, ...(game.lordly ? [el('p', '', `曙光城由你的血盟佔領：買東西 ${10 - SIEGE.buy * 10} 折，賣價多 ${SIEGE.sell * 100}%。`)] : []), st, el('p', 'dim', '用不到的裝備：其他職業的武器，或不比身上好、沒強化過的裝備。'))]]]);
     },
     set() {
       const q = game.s.settings, box = el('div', 'set'), slide = (k, name, note) => { const l = el('label'), r = el('div', 'r'), o = el('output', '', q[k] + '%'), i = el('input'); i.type = 'range'; i.min = k === 'size' ? 60 : 0; i.max = k === 'size' ? 120 : k === 'view' ? 100 : 90; i.step = 5; i.value = q[k]; i.oninput = () => { q[k] = +i.value; o.textContent = i.value + '%'; if (k === 'view' || k === 'size') applyView(); }; r.append(el('span', '', name), o); l.append(r, i); if (note) l.append(el('div', 'dim', note)); return l; }, sw = (k, name) => { const l = el('label', 'switch'), c = el('input'); c.type = 'checkbox'; c.checked = q[k]; c.onchange = () => { q[k] = c.checked; }; l.append(c, name); return l; };
@@ -3612,7 +3703,7 @@ const s = Math.sin(m.ph), c = Math.cos(m.ph), k = calm ? 0 : m.go, f = Math.abs(
   }
   function frame() {
     requestAnimationFrame(frame); advance(); if (!game || stopped || $('game').hidden) return; Field.draw(game, alpha); const t = performance.now();
-    if (!onlineAsked && t - startedAt > 4000) onlineAsk();
+    if (!onlineAsked && t - startedAt > 4000) onlineAsk(); sharedTick();
     if (t - hudAt > 90) { hudAt = t; hud(); flushLog(); if ((dirty && t - drawnAt > 250 && tab !== 'set') || ((tab === 'char' || tab === 'party') && t - drawnAt > 1500 && !$('side').contains(document.activeElement))) draw(); }
   }
   /* 離線收益：進入遊戲或分頁長時間休眠後結算 */
